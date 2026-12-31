@@ -2,19 +2,19 @@
 
 <!-- progress:start -->
 ```text
-Overall                         ███░░░░░░░░░░░░░░░░░  15%   7 of 44 tasks
+Overall                         ████████░░░░░░░░░░░░  42%   20 of 47 tasks
 
-Phase 1  Urgent fixes           ████████████████████ 100%   Done
-Phase 2  Backend in TypeScript  ░░░░░░░░░░░░░░░░░░░░   0%   Not started
+Phase 1  Stability and payments ████████████████████ 100%   Done
+Phase 2  Backend in TypeScript  ████████████████████ 100%   Done
 Phase 3  Frontend rebuild       ░░░░░░░░░░░░░░░░░░░░   0%   Not started
 Phase 4  Reports and invoices   ░░░░░░░░░░░░░░░░░░░░   0%   Not started
 Phase 5  Docker, CI and release ░░░░░░░░░░░░░░░░░░░░   0%   Not started
 ```
 <!-- progress:end -->
 
-A task is ticked only when its test or check has passed. Code that is written but untested counts as not done. What changed and why is in [CHANGES.md](CHANGES.md).
+Tasks are ticked once their tests or checks pass. Details are in [CHANGES.md](CHANGES.md).
 
-## Phase 1: Urgent fixes
+## Phase 1: Stability and payments
 
 - [x] Repair the backend lockfile so `npm ci` works
 - [x] Test setup on a throwaway local database that refuses remote hosts
@@ -26,18 +26,19 @@ A task is ticked only when its test or check has passed. Code that is written bu
 
 ## Phase 2: Backend in TypeScript
 
-- [ ] Convert `backend/src` to strict TypeScript
-- [ ] Express 5 and patched dependencies
-- [ ] One pricing module and `POST /checkout/quote`
-- [ ] Stock reserved at checkout and released on expiry, failure or cancellation
-- [ ] One order-completion path shared by the browser callback and webhooks
-- [ ] Webhook signatures checked on the raw body, repeated events ignored
-- [ ] Cancelling a paid order refunds it and restocks
-- [ ] Per-device sessions with hashed, rotating refresh tokens
-- [ ] Zod validation on every route
-- [ ] Rate limits, security headers, structured logs, safe error messages
-- [ ] Email collected at sign-up
-- [ ] Unused code removed
+- [x] Convert `backend/src` to strict TypeScript
+- [x] Express 5 and patched dependencies
+- [x] One pricing module and `POST /checkout/quote`
+- [x] Stock reserved at checkout and released on expiry, failure or cancellation
+- [x] One order-completion path shared by the browser callback and webhooks
+- [x] Webhook signatures checked on the raw body, repeated events ignored
+- [x] Cancelling a paid order refunds it and restocks
+- [x] Per-device sessions with hashed, rotating refresh tokens
+- [x] Zod validation on every route
+- [x] Rate limits, security headers, structured logs, safe error messages
+- [x] Email collected at sign-up
+- [x] Unused code removed
+- [x] Request IDs on logs and errors, and a readiness check
 
 ## Phase 3: Frontend rebuild
 
@@ -70,5 +71,7 @@ A task is ticked only when its test or check has passed. Code that is written bu
 - [ ] GitHub Actions: lint, type check, tests, build, Docker build
 - [ ] `render.yaml` matches the real services, API served from the site's own address
 - [ ] Browser tests on phone and desktop sizes
+- [ ] Error tracking and alerts with Sentry, uptime check
 - [ ] README rewritten, `.env.example` added
+- [ ] GitHub description and topics updated
 - [ ] Live site checked after release, with before and after Lighthouse scores

@@ -2,9 +2,7 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { login } from "../api/auth.api";
 import useAuth from "../hooks/useAuth";
-import { jwtDecode } from "jwt-decode";
-
-type DecodedToken = { UserInfo: { username: string; roles: number[] } };
+import { authFromToken } from "../context/AuthContext";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -21,11 +19,10 @@ const Login = () => {
     setLoading(true);
     try {
       const data = await login({ user, pwd });
-      const decoded = jwtDecode<DecodedToken>(data.accessToken);
-      setAuth({ user: decoded.UserInfo.username, roles: decoded.UserInfo.roles, accessToken: data.accessToken });
+      setAuth(authFromToken(data.accessToken));
       navigate("/", { replace: true });
-    } catch {
-      setError("Invalid username or password");
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Could not sign in. Please try again.");
     } finally {
       setLoading(false);
     }

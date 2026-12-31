@@ -10,8 +10,9 @@ services:
     name: shopcart-api
     env: node
     rootDir: backend
-    buildCommand: npm install
-    startCommand: node src/server.js
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node dist/server.js
+    healthCheckPath: /health/ready
     autoDeploy: true
     envVars:
       - key: NODE_ENV

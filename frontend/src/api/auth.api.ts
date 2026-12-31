@@ -7,6 +7,7 @@ export type LoginPayload = {
 
 export type RegisterPayload = {
   user: string;
+  email: string;
   pwd: string;
 };
 

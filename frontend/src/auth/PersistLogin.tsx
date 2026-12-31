@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import useAuth from "../hooks/useAuth";
+import { authFromToken } from "../context/AuthContext";
 import { refresh } from "../api/auth.api";
 import Loader from "../components/common/Loader";
 
@@ -15,10 +16,7 @@ useEffect(() => {
     try {
       const data = await refresh();
       if (isMounted) {
-        setAuth((prev) => ({
-          ...prev,
-          accessToken: data.accessToken,
-        }));
+        setAuth(authFromToken(data.accessToken));
       }
     } catch {
       // user stays logged out
