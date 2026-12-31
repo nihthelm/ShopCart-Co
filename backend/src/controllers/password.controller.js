@@ -2,6 +2,7 @@ const crypto   = require("crypto");
 const bcrypt   = require("bcrypt");
 const User     = require("../models/User");
 const nodemailer = require("nodemailer");
+const isText   = require("../utils/isText");
 
 /* ── Email transporter (supports Gmail, Outlook, any SMTP) ── */
 const createTransporter = () =>
@@ -24,7 +25,7 @@ const createTransporter = () =>
 const forgotPassword = async (req, res) => {
   const { email } = req.body;
 
-  if (!email) {
+  if (!isText(email)) {
     return res.status(400).json({ message: "Email is required" });
   }
 
@@ -105,7 +106,7 @@ const resetPassword = async (req, res) => {
   const { token }    = req.params;
   const { password } = req.body;
 
-  if (!password || password.length < 8) {
+  if (!isText(password) || password.length < 8) {
     return res.status(400).json({ message: "Password must be at least 8 characters" });
   }
 

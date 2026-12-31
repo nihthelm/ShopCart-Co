@@ -1,5 +1,5 @@
-require("dotenv").config();
 const express = require("express");
+require("express-async-errors"); // sends errors from async handlers to errorHandler
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 
@@ -14,7 +14,7 @@ const app = express();
    WEBHOOK RAW BODY — must be BEFORE express.json()
 ══════════════════════════════════════════ */
 app.use("/payments/stripe/webhook",   express.raw({ type: "application/json" }));
-// Razorpay webhook uses express.json() — handled inside the route
+app.use("/payments/razorpay/webhook", express.raw({ type: "application/json" }));
 
 /* ══════════════════════════════════════════
    GLOBAL MIDDLEWARE

@@ -1,17 +1,6 @@
-const fs = require("fs");
-const path = require("path");
-
-const logFilePath = path.join(__dirname, "../../logs/requests.log");
-
-const logger = (req, res, next) => {
-  const log = `${new Date().toISOString()} | ${req.method} ${
-    req.originalUrl
-  } | ${req.headers.origin || "unknown"}\n`;
-
-  fs.mkdirSync(path.dirname(logFilePath), { recursive: true });
-  fs.appendFileSync(logFilePath, log);
-
-  console.log(req.method, req.originalUrl);
+// Logs to the console only. Render captures it, and its disk is wiped on every deploy.
+const logger = (req, _res, next) => {
+  console.log(`${new Date().toISOString()} | ${req.method} ${req.path} | ${req.headers.origin || "unknown"}`);
   next();
 };
 

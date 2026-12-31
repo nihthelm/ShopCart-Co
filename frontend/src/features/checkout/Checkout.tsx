@@ -91,6 +91,7 @@ const Checkout = () => {
   const [breakdown, setBreakdown] = useState<Breakdown | null>(null);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
+  const [rzpRate, setRzpRate] = useState<{ currency: string; rate: number } | null>(null);
 
   /* ── Stripe card element state ── */
   const [stripeInstance, setStripeInstance] = useState<any>(null);
@@ -157,6 +158,14 @@ const Checkout = () => {
 
     return () => { mounted = false; };
   }, [gateway]);
+
+  /* ── Razorpay charges in its own currency, so fetch the rate to show the real price ── */
+  useEffect(() => {
+    if (gateway !== "razorpay" || rzpRate) return;
+    axiosAuth.get("/payments/razorpay/rate")
+      .then((res) => setRzpRate(res.data))
+      .catch(() => toast("Could not load the Razorpay price", "error"));
+  }, [gateway, rzpRate]);
 
   /* ── Coupon validation ── */
   const handleApplyCoupon = async () => {
@@ -291,6 +300,11 @@ const Checkout = () => {
   );
 
   const fmtCurrency = (n: number) => `$${n.toFixed(2)}`;
+  const fmtCharge = (usd: number) =>
+    gateway === "razorpay" && rzpRate
+      ? new Intl.NumberFormat("en-IN", { style: "currency", currency: rzpRate.currency }).format(usd * rzpRate.rate)
+      : fmtCurrency(usd);
+  const notReady = gateway === "stripe" ? !stripeReady : !rzpRate;
 
   return (
     <div>
@@ -438,7 +452,12 @@ const Checkout = () => {
                 borderRadius: "var(--radius-md)",
                 fontSize: 13, color: "var(--text-secondary)",
               }}>
-                🔒 You'll be redirected to Razorpay's secure checkout to complete your payment.
+                🔒 You'll complete your payment in Razorpay's secure checkout.
+                {rzpRate && rzpRate.currency !== "USD" && breakdown && (
+                  <p style={{ marginTop: 8, fontWeight: 600, color: "var(--text-primary)" }}>
+                    You'll be charged {fmtCharge(breakdown.totalAmount)} (1 USD = {rzpRate.rate} {rzpRate.currency}).
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -511,12 +530,12 @@ const Checkout = () => {
 
             <button
               onClick={handlePay}
-              disabled={paying || (gateway === "stripe" && !stripeReady)}
+              disabled={paying || notReady}
               className="btn-brand"
               style={{
                 width: "100%", padding: "14px",
                 fontSize: 15, fontWeight: 700,
-                opacity: paying || (gateway === "stripe" && !stripeReady) ? 0.7 : 1,
+                opacity: paying || notReady ? 0.7 : 1,
               }}
             >
               {paying ? (
@@ -525,7 +544,7 @@ const Checkout = () => {
                   Processing…
                 </span>
               ) : (
-                `Pay ${breakdown ? fmtCurrency(breakdown.totalAmount) : ""} via ${gateway === "stripe" ? "Stripe" : "Razorpay"}`
+                `Pay ${breakdown ? fmtCharge(breakdown.totalAmount) : ""} via ${gateway === "stripe" ? "Stripe" : "Razorpay"}`
               )}
             </button>
 

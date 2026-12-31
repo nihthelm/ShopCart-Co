@@ -1,11 +1,12 @@
 const User = require("../models/User");
 const bcrypt = require("bcrypt");
 const ROLES = require("../config/roles");
+const isText = require("../utils/isText");
 
 const register = async (req, res) => {
   const { user, pwd } = req.body;
 
-  if (!user || !pwd) {
+  if (!isText(user) || !isText(pwd)) {
     return res.status(400).json({ message: "Username and password required" });
   }
 
