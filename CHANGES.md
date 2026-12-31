@@ -20,9 +20,9 @@ Newest first.
 **Other**
 - Email can be sent over HTTPS through Brevo, because some hosts block the ports SMTP uses. SMTP still works where it is allowed.
 - The seed script uploads every photo before it changes the database.
-- `/health` shows how many proxies a request came through.
+- `/health` shows how many proxies a request came through, and the default on Render now matches it, so request limits count each visitor separately.
 
-Tested: 113 API tests, including a real PostgreSQL server and a stand-in for S3, plus a run in Chrome on the built app. Still to check: a real S3 bucket and a real email.
+Tested: 114 API tests, including a real PostgreSQL server and a stand-in for S3, plus a run in Chrome on the built app. The real S3 bucket accepts files, opens them only through a signed link and refuses everything else. Still to check: an invoice and a confirmation email from an order on the live shop.
 
 ## Phase 3: Frontend rebuild (2026-12-31)
 

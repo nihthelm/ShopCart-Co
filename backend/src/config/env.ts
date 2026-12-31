@@ -11,8 +11,8 @@ const schema = z.object({
   ACCESS_TOKEN_SECRET: text,
   REFRESH_TOKEN_SECRET: text,
   FRONTEND_URL: z.preprocess((v) => v || undefined, z.url().default("http://localhost:5173").transform((url) => url.replace(/\/+$/, ""))),
-  /** How many proxies sit in front of the API. Client IPs for rate limits depend on it. */
-  TRUST_PROXY: z.coerce.number().int().min(0).default(1),
+  /** How many proxies sit in front of the API: 3 on Render, as `/health` reports. Client IPs for rate limits depend on it. */
+  TRUST_PROXY: z.preprocess((v) => v || undefined, z.coerce.number().int().min(0).default(process.env.RENDER ? 3 : 1)),
   LOG_LEVEL: optional,
 
   STRIPE_SECRET_KEY: optional,
