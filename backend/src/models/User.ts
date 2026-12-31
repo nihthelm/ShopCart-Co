@@ -14,7 +14,7 @@ const userSchema = new Schema(
   {
     username: { type: String, required: true, unique: true, trim: true },
     password: { type: String, required: true },
-    roles: { User: { type: Number, default: 2001 }, Admin: Number },
+    roles: { User: { type: Number, default: 2001 }, Demo: Number, Admin: Number },
     active: { type: Boolean, default: true },
     email: { type: String, trim: true, lowercase: true },
     fullName: { type: String, trim: true },
@@ -34,5 +34,5 @@ userSchema.index(
 
 export const User = model("User", userSchema);
 
-export const roleList = (roles?: { User?: number | null; Admin?: number | null } | null) =>
-  [roles?.User, roles?.Admin].filter((role): role is number => typeof role === "number");
+export const roleList = (roles?: { User?: number | null; Demo?: number | null; Admin?: number | null } | null) =>
+  [roles?.User, roles?.Demo, roles?.Admin].filter((role): role is number => typeof role === "number");

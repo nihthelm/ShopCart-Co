@@ -7,7 +7,7 @@ import { deleteReview } from "../controllers/review.controller.js";
 import { requireAuth, requireRole } from "../middleware/verifyJWT.js";
 
 export const adminRoutes = Router();
-adminRoutes.use(requireAuth, requireRole(ROLES.Admin));
+adminRoutes.use(requireAuth, requireRole(ROLES.Admin, ROLES.Demo));
 
 adminRoutes.get("/users", admin.getAllUsers);
 adminRoutes.patch("/users/:id/disable", admin.disableUser);

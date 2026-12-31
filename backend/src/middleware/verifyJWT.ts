@@ -2,9 +2,12 @@ import type { RequestHandler } from "express";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { env } from "../config/env.js";
+import { ROLES } from "../config/roles.js";
 import { AppError } from "../utils/apiError.js";
 
 const payload = z.object({ UserInfo: z.object({ username: z.string(), roles: z.array(z.number()) }) });
+
+export const isDemo = (user?: { roles: number[] }) => Boolean(user?.roles.includes(ROLES.Demo));
 
 /** Requires a valid access token. */
 export const requireAuth: RequestHandler = (req, _res, next) => {
@@ -14,6 +17,10 @@ export const requireAuth: RequestHandler = (req, _res, next) => {
     req.user = payload.parse(jwt.verify(token, env.ACCESS_TOKEN_SECRET, { algorithms: ["HS256"] })).UserInfo;
   } catch {
     throw new AppError(401, "Your session has expired");
+  }
+  // The demo password is public, so nothing done with it may change data. Quotes only calculate.
+  if (isDemo(req.user) && req.method !== "GET" && !req.originalUrl.endsWith("/checkout/quote")) {
+    throw new AppError(403, "The demo account is read-only");
   }
   next();
 };

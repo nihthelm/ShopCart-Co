@@ -1,67 +1,67 @@
-import { Routes, Route } from "react-router-dom";
-
-import Login          from "../auth/Login";
-import Register       from "../auth/Register";
-import ForgotPassword from "../auth/ForgotPassword";
-import ResetPassword  from "../auth/ResetPassword";
-import PersistLogin   from "../auth/PersistLogin";
-import RequireAuth    from "../auth/RequireAuth";
-import RequireAdmin   from "../auth/RequireAdmin";
-
-import ProductList    from "../features/products/ProductList";
-import ProductDetail  from "../features/products/ProductDetail";
-import CartPage       from "../features/cart/CartPage";
-import OrderHistory   from "../features/orders/OrderHistory";
-import Checkout       from "../features/checkout/Checkout";
-import Profile        from "../features/user/Profile";
-import Wishlist       from "../features/user/Wishlist";
-
-import AdminDashboard from "../features/admin/AdminDashboard";
-import AdminProducts  from "../features/admin/AdminProducts";
-import UserManagement from "../features/admin/UserManagement";
-import AdminOrders    from "../features/admin/AdminOrders";
-import AdminAnalytics from "../features/admin/AdminAnalytics";
-import AdminCoupons   from "../features/admin/AdminCoupons";
-
+import { lazy, Suspense } from "react";
+import { Route, Routes } from "react-router-dom";
+import RequireAdmin from "../auth/RequireAdmin";
+import RequireAuth from "../auth/RequireAuth";
 import NotFound from "../components/common/NotFound";
+import { Skeleton } from "../components/common/ui";
+import AdminLayout from "../components/layout/AdminLayout";
+import Layout from "../components/layout/Layout";
+import Home from "../features/home/Home";
+
+// Everything after the home page is downloaded when it's first opened.
+const ProductList = lazy(() => import("../features/products/ProductList"));
+const ProductDetail = lazy(() => import("../features/products/ProductDetail"));
+const CartPage = lazy(() => import("../features/cart/CartPage"));
+const Checkout = lazy(() => import("../features/checkout/Checkout"));
+const OrderHistory = lazy(() => import("../features/orders/OrderHistory"));
+const OrderDetail = lazy(() => import("../features/orders/OrderDetail"));
+const Profile = lazy(() => import("../features/user/Profile"));
+const Wishlist = lazy(() => import("../features/user/Wishlist"));
+const Login = lazy(() => import("../auth/Login"));
+const Register = lazy(() => import("../auth/Register"));
+const ForgotPassword = lazy(() => import("../auth/ForgotPassword"));
+const ResetPassword = lazy(() => import("../auth/ResetPassword"));
+const AdminDashboard = lazy(() => import("../features/admin/AdminDashboard"));
+const AdminProducts = lazy(() => import("../features/admin/AdminProducts"));
+const AdminOrders = lazy(() => import("../features/admin/AdminOrders"));
+const AdminCoupons = lazy(() => import("../features/admin/AdminCoupons"));
+const UserManagement = lazy(() => import("../features/admin/UserManagement"));
 
 const AppRoutes = () => (
-  <Routes>
-    <Route element={<PersistLogin />}>
+  <Suspense fallback={<div className="mx-auto max-w-6xl px-4 py-24"><Skeleton className="h-72" /></div>}>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Home />} />
+        <Route path="shop" element={<ProductList />} />
+        <Route path="products/:id" element={<ProductDetail />} />
+        <Route path="cart" element={<CartPage />} />
+        <Route path="login" element={<Login />} />
+        <Route path="register" element={<Register />} />
+        <Route path="forgot-password" element={<ForgotPassword />} />
+        <Route path="reset-password/:token" element={<ResetPassword />} />
 
-      {/* Public */}
-      <Route path="/"                      element={<ProductList />} />
-      <Route path="/products/:id"          element={<ProductDetail />} />
-      <Route path="/login"                 element={<Login />} />
-      <Route path="/register"              element={<Register />} />
-      <Route path="/forgot-password"       element={<ForgotPassword />} />
-      <Route path="/reset-password/:token" element={<ResetPassword />} />
+        <Route element={<RequireAuth />}>
+          <Route path="checkout" element={<Checkout />} />
+          <Route path="orders" element={<OrderHistory />} />
+          <Route path="orders/:id" element={<OrderDetail />} />
+          <Route path="profile" element={<Profile />} />
+          <Route path="wishlist" element={<Wishlist />} />
 
-      {/* Authenticated */}
-      <Route element={<RequireAuth />}>
-        <Route path="/cart"     element={<CartPage />} />
-        <Route path="/orders"   element={<OrderHistory />} />
-        <Route path="/checkout" element={<Checkout />} />
-        <Route path="/profile"  element={<Profile />} />
-        <Route path="/wishlist" element={<Wishlist />} />
-      </Route>
-
-      {/* Admin */}
-      <Route element={<RequireAuth />}>
-        <Route element={<RequireAdmin />}>
-          <Route path="/admin"           element={<AdminDashboard />} />
-          <Route path="/admin/products"  element={<AdminProducts />} />
-          <Route path="/admin/users"     element={<UserManagement />} />
-          <Route path="/admin/orders"    element={<AdminOrders />} />
-          <Route path="/admin/analytics" element={<AdminAnalytics />} />
-          <Route path="/admin/coupons"   element={<AdminCoupons />} />
+          <Route path="admin" element={<RequireAdmin />}>
+            <Route element={<AdminLayout />}>
+              <Route index element={<AdminDashboard />} />
+              <Route path="products" element={<AdminProducts />} />
+              <Route path="orders" element={<AdminOrders />} />
+              <Route path="coupons" element={<AdminCoupons />} />
+              <Route path="users" element={<UserManagement />} />
+            </Route>
+          </Route>
         </Route>
+
+        <Route path="*" element={<NotFound />} />
       </Route>
-
-    </Route>
-
-    <Route path="*" element={<NotFound />} />
-  </Routes>
+    </Routes>
+  </Suspense>
 );
 
 export default AppRoutes;

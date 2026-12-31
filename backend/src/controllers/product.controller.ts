@@ -3,7 +3,15 @@ import { Product } from "../models/Product.js";
 import { AppError } from "../utils/apiError.js";
 import { escapeRegex, idParams, route } from "../utils/route.js";
 
-/** Public, newest first. Search uses the text index and falls back to a partial match on the name. */
+const SORTS = {
+  newest: { createdAt: -1 },
+  "price-asc": { price: 1 },
+  "price-desc": { price: -1 },
+  rating: { ratingAvg: -1, ratingCount: -1 },
+} as const;
+const price = z.preprocess((v) => v || undefined, z.coerce.number().min(0).optional());
+
+/** Public list. Search matches part of a word in the name, category or tags. */
 export const getProducts = route(
   {
     query: z.object({
@@ -11,26 +19,42 @@ export const getProducts = route(
       limit: z.coerce.number().int().min(1).max(50).default(12),
       search: z.string().trim().max(100).default(""),
       category: z.string().trim().max(60).default(""),
+      sort: z.enum(["newest", "price-asc", "price-desc", "rating"]).default("newest"),
+      minPrice: price,
+      maxPrice: price,
+      inStock: z.enum(["true", "false"]).default("false"),
     }),
   },
-  async ({ query: { page, limit, search, category } }) => {
-    const base = { isDeleted: false, ...(category && { category: { $regex: `^${escapeRegex(category)}$`, $options: "i" } }) };
-    const find = async (filter: Record<string, unknown>, sort: Record<string, unknown>) => {
-      const [products, total] = await Promise.all([
-        Product.find(filter).select("-reviews").sort(sort as never).skip((page - 1) * limit).limit(limit),
-        Product.countDocuments(filter),
-      ]);
-      return { products, totalPages: Math.ceil(total / limit), currentPage: page, total };
+  async ({ query: { page, limit, search, category, sort, minPrice, maxPrice, inStock } }) => {
+    // Every word has to match somewhere, so "desk lamp" doesn't return every desk
+    const words = search.split(/\s+/).filter(Boolean).slice(0, 8).map((word) => ({ $regex: escapeRegex(word), $options: "i" }));
+    const filter = {
+      isDeleted: false,
+      ...(category && { category: { $regex: `^${escapeRegex(category)}$`, $options: "i" } }),
+      ...((minPrice !== undefined || maxPrice !== undefined) && {
+        price: { ...(minPrice !== undefined && { $gte: minPrice }), ...(maxPrice !== undefined && { $lte: maxPrice }) },
+      }),
+      ...(inStock === "true" && { stock: { $gt: 0 } }),
+      ...(words.length && { $and: words.map((word) => ({ $or: [{ name: word }, { category: word }, { tags: word }] })) }),
     };
-
-    if (search) {
-      const byText = await find({ ...base, $text: { $search: search } }, { score: { $meta: "textScore" } });
-      if (byText.total) return byText;
-      return find({ ...base, name: { $regex: escapeRegex(search), $options: "i" } }, { createdAt: -1 });
-    }
-    return find(base, { createdAt: -1 });
+    const [products, total] = await Promise.all([
+      // _id settles ties, so a product can't appear on two pages
+      Product.find(filter).select("-reviews").sort({ ...SORTS[sort], _id: -1 }).skip((page - 1) * limit).limit(limit),
+      Product.countDocuments(filter),
+    ]);
+    return { products, totalPages: Math.ceil(total / limit), currentPage: page, total };
   },
 );
+
+/** Categories that have products, each with a count and a picture. */
+export const getCategories = route({}, () =>
+  Product.aggregate([
+    { $match: { isDeleted: false, category: { $gt: "" } } },
+    { $sort: { ratingAvg: -1, _id: 1 } },
+    { $group: { _id: "$category", count: { $sum: 1 }, image: { $first: { $first: "$images" } } } },
+    { $sort: { count: -1, _id: 1 } },
+    { $project: { _id: 0, name: "$_id", count: 1, image: 1 } },
+  ]));
 
 export const getProductById = route({ params: idParams }, async ({ params }) => {
   const product = await Product.findOne({ _id: params.id, isDeleted: false });

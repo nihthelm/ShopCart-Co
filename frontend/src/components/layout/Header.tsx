@@ -1,163 +1,74 @@
-import { Link, useNavigate, useLocation } from "react-router-dom";
-import useAuth from "../../hooks/useAuth";
-import useCart from "../../hooks/useCart";
-import { logout } from "../../api/auth.api";
+import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Link, NavLink, useNavigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
+import { useCart } from "../../hooks/useCart";
 
-const ADMIN_ROLE = 5150;
+const link = ({ isActive }: { isActive: boolean }) =>
+  `block py-3 text-base md:py-0 md:text-sm ${isActive ? "font-semibold text-ink" : "text-muted hover:text-ink"}`;
 
-const Header = () => {
+const SearchBox = ({ onDone }: { onDone?: () => void }) => {
   const navigate = useNavigate();
-  const location = useLocation();
-  const { auth, setAuth } = useAuth();
-  const { totalItems } = useCart();
-
-  const isLoggedIn = !!auth?.accessToken;
-  const isAdmin = auth?.roles && Array.isArray(auth.roles) && auth.roles.includes(ADMIN_ROLE);
-
-  const handleLogout = async () => {
-    await logout();
-    setAuth({});
-    navigate("/");
+  const [params] = useSearchParams();
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const search = String(new FormData(event.currentTarget).get("search")).trim();
+    navigate(search ? `/shop?${new URLSearchParams({ search })}` : "/shop");
+    onDone?.();
   };
-
-  const isActive = (path: string) =>
-    path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
-
-  const ghostBtn: React.CSSProperties = {
-    background: "rgba(255,255,255,0.07)",
-    border: "1px solid rgba(255,255,255,0.11)",
-    color: "rgba(255,255,255,0.8)",
-    borderRadius: "var(--radius-md)",
-    padding: "7px 14px",
-    fontSize: "13.5px",
-    fontWeight: 500,
-    cursor: "pointer",
-    transition: "all var(--transition-base)",
-    display: "flex",
-    alignItems: "center",
-    gap: "6px",
-    textDecoration: "none",
-    fontFamily: "var(--font-body)",
-  };
-
   return (
-    <header style={{
-      position: "sticky", top: 0, zIndex: 100,
-      background: "var(--brand-900)",
-      boxShadow: "0 1px 0 rgba(255,255,255,0.06)",
-      height: "var(--navbar-height)",
-    }}>
-      <div style={{
-        maxWidth: "var(--container-max)", margin: "0 auto",
-        padding: "0 24px", height: "100%",
-        display: "flex", alignItems: "center",
-        justifyContent: "space-between", gap: "16px",
-      }}>
-
-        {/* Logo */}
-        <Link to="/" style={{ display: "flex", alignItems: "center", gap: "10px", textDecoration: "none", flexShrink: 0 }}>
-          <div style={{
-            width: "34px", height: "34px", background: "var(--accent)",
-            borderRadius: "9px", display: "flex", alignItems: "center",
-            justifyContent: "center", fontSize: "18px",
-          }}>🛍</div>
-          <span style={{
-            fontFamily: "var(--font-display)", fontSize: "1.2rem",
-            fontWeight: 700, color: "#fff", letterSpacing: "-0.01em",
-          }}>ShopCart Co.</span>
-        </Link>
-
-        {/* Centre nav */}
-        <nav style={{ display: "flex", alignItems: "center", gap: "2px", flex: 1, justifyContent: "center" }}>
-          <NavLink to="/" active={isActive("/")}>Products</NavLink>
-          {isLoggedIn && <NavLink to="/orders" active={isActive("/orders")}>Orders</NavLink>}
-          {isLoggedIn && <NavLink to="/wishlist" active={isActive("/wishlist")}>♡ Wishlist</NavLink>}
-          {isAdmin && (
-            <>
-              <span style={{ width: 1, height: 20, background: "rgba(255,255,255,0.12)", margin: "0 6px" }} />
-              <NavLink to="/admin" active={isActive("/admin")}>Dashboard</NavLink>
-              <NavLink to="/admin/orders" active={isActive("/admin/orders")}>Orders</NavLink>
-              <NavLink to="/admin/analytics" active={isActive("/admin/analytics")}>Analytics</NavLink>
-              <NavLink to="/admin/coupons" active={isActive("/admin/coupons")}>Coupons</NavLink>
-            </>
-          )}
-        </nav>
-
-        {/* Right actions */}
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
-          {isLoggedIn && (
-            <>
-              <Link to="/cart" style={{ textDecoration: "none" }}>
-                <button style={{ ...ghostBtn, background: isActive("/cart") ? "rgba(255,255,255,0.14)" : ghostBtn.background }}>
-                  <span style={{ fontSize: "16px" }}>🛒</span>
-                  {totalItems > 0 && (
-                    <span style={{
-                      background: "var(--accent)", color: "#fff",
-                      borderRadius: "var(--radius-full)", fontSize: "11px",
-                      fontWeight: 700, minWidth: "18px", height: "18px",
-                      display: "flex", alignItems: "center",
-                      justifyContent: "center", padding: "0 4px",
-                    }}>{totalItems}</span>
-                  )}
-                  Cart
-                </button>
-              </Link>
-
-              <Link to="/profile" style={{ textDecoration: "none" }}>
-                <button style={{ ...ghostBtn, background: isActive("/profile") ? "rgba(255,255,255,0.14)" : ghostBtn.background }}>
-                  <span style={{ fontSize: "15px" }}>👤</span>
-                  Profile
-                </button>
-              </Link>
-
-              <button onClick={handleLogout} style={{
-                ...ghostBtn,
-                color: "rgba(255,255,255,0.5)",
-                background: "transparent",
-                border: "1px solid rgba(255,255,255,0.1)",
-              }}>
-                Log out
-              </button>
-            </>
-          )}
-
-          {!isLoggedIn && (
-            <>
-              <Link to="/login" style={{ textDecoration: "none" }}>
-                <button style={{
-                  background: "transparent",
-                  border: "1px solid rgba(255,255,255,0.2)",
-                  color: "rgba(255,255,255,0.85)",
-                  borderRadius: "var(--radius-md)", padding: "8px 16px",
-                  fontSize: "14px", cursor: "pointer", fontFamily: "var(--font-body)",
-                }}>Log in</button>
-              </Link>
-              <Link to="/register" style={{ textDecoration: "none" }}>
-                <button className="btn-primary" style={{ borderRadius: "var(--radius-md)", padding: "8px 16px", fontSize: "14px" }}>
-                  Sign up
-                </button>
-              </Link>
-            </>
-          )}
-        </div>
-      </div>
-    </header>
+    <form role="search" onSubmit={submit} className="relative w-full md:w-60">
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+      <input key={params.get("search")} name="search" type="search" defaultValue={params.get("search") ?? ""} aria-label="Search products" placeholder="Search products"
+        className="h-10 w-full rounded-md bg-paper pl-9 pr-3 text-sm placeholder:text-muted focus:outline-2 focus:outline-accent" />
+    </form>
   );
 };
 
-const NavLink = ({ to, active, children }: { to: string; active: boolean; children: React.ReactNode }) => (
-  <Link to={to} style={{ textDecoration: "none" }}>
-    <span style={{
-      display: "inline-block", padding: "5px 12px",
-      borderRadius: "var(--radius-md)", fontSize: "13.5px",
-      fontWeight: active ? 600 : 400,
-      color: active ? "#fff" : "rgba(255,255,255,0.6)",
-      background: active ? "rgba(255,255,255,0.1)" : "transparent",
-      transition: "all var(--transition-base)", cursor: "pointer",
-    }}>
-      {children}
-    </span>
-  </Link>
-);
+const Header = () => {
+  const { user, seesAdmin, checking, logout } = useAuth();
+  const { count } = useCart();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+
+  const links = (
+    <>
+      <NavLink to="/shop" className={link} onClick={close}>Shop</NavLink>
+      {user && <NavLink to="/orders" className={link} onClick={close}>Orders</NavLink>}
+      {user && <NavLink to="/wishlist" className={link} onClick={close}>Wishlist</NavLink>}
+      {seesAdmin && <NavLink to="/admin" className={link} onClick={close}>Admin</NavLink>}
+    </>
+  );
+  const signOut = <button onClick={() => { close(); void logout().then(() => navigate("/")); }} className="py-3 text-left text-base text-muted hover:text-ink md:py-0 md:text-sm">Sign out</button>;
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-line bg-white">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6 md:gap-8">
+        <button onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="menu" aria-label={open ? "Close menu" : "Open menu"} className="-ml-2 p-2 md:hidden">
+          {open ? <X className="size-5" /> : <Menu className="size-5" />}
+        </button>
+        <Link to="/" onClick={close} className="font-display text-xl font-bold tracking-tight">ShopCart Co.</Link>
+        <nav aria-label="Main" className="hidden items-center gap-6 md:flex">{links}</nav>
+        <div className="ml-auto flex items-center gap-1 md:gap-5">
+          <div className="hidden md:block"><SearchBox /></div>
+          {user
+            ? <><Link to="/profile" aria-label={`Your account, ${user.username}`} className="p-2 md:p-0"><User className="size-5" /></Link><span className="hidden md:block">{signOut}</span></>
+            : !checking && <Link to="/login" className="px-2 text-sm font-medium hover:underline">Sign in</Link>}
+          <Link to="/cart" onClick={close} aria-label={`Cart, ${count} item${count === 1 ? "" : "s"}`} className="relative p-2 md:p-0">
+            <ShoppingBag className="size-5" />
+            {count > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-accent px-1 text-[11px] font-semibold text-white md:-right-2.5 md:-top-2">{count}</span>}
+          </Link>
+        </div>
+      </div>
+      {open && (
+        <nav id="menu" aria-label="Main" className="border-t border-line px-4 pb-6 pt-4 md:hidden">
+          <SearchBox onDone={close} />
+          <div className="mt-3 flex flex-col divide-y divide-line">{links}{user && signOut}</div>
+        </nav>
+      )}
+    </header>
+  );
+};
 
 export default Header;

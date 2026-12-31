@@ -1,326 +1,132 @@
-import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { axiosPublic } from "../../api/axios";
-import useAxiosPrivate from "../../hooks/useAxiosPrivate";
-import useAuth from "../../hooks/useAuth";
-import useCart from "../../hooks/useCart";
-import { addToCart } from "../../api/cart.api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Heart, Star } from "lucide-react";
+import { useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Button, Failed, FormError, Photo, Quantity, Skeleton, Stars, Textarea, WakingUp } from "../../components/common/ui";
+import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
-import { Skeleton } from "../../components/common/Skeleton";
+import { useCart } from "../../hooks/useCart";
+import { api, errorMessage } from "../../lib/api";
+import { date, money, plural } from "../../lib/format";
+import type { Product } from "../../lib/types";
 
-type Review = { _id: string; username: string; rating: number; comment: string; createdAt: string };
-type Product = {
-  _id: string; name: string; price: number; description: string;
-  images: string[]; stock: number; category: string; tags: string[];
-  ratingAvg: number; ratingCount: number; reviews: Review[];
-};
-
-const Stars = ({ rating, size = 16, interactive = false, onRate }: {
-  rating: number; size?: number; interactive?: boolean; onRate?: (n: number) => void;
-}) => {
-  const [hover, setHover] = useState(0);
+const ReviewForm = ({ id }: { id: string }) => {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const send = useMutation({
+    mutationFn: () => api.post(`/products/${id}/reviews`, { rating, comment }),
+    onSuccess: async () => { toast("Thanks for your review", "success"); setRating(0); setComment(""); await queryClient.invalidateQueries({ queryKey: ["product", id] }); },
+  });
   return (
-    <span style={{ display: "inline-flex", gap: "2px" }}>
-      {[1,2,3,4,5].map((s) => (
-        <span key={s}
-          onMouseEnter={() => interactive && setHover(s)}
-          onMouseLeave={() => interactive && setHover(0)}
-          onClick={() => interactive && onRate?.(s)}
-          style={{
-            fontSize: size, cursor: interactive ? "pointer" : "default",
-            color: s <= (hover || Math.round(rating)) ? "#f59e0b" : "var(--gray-300)",
-            transition: "color var(--transition-fast)",
-          }}>★</span>
-      ))}
-    </span>
+    <form onSubmit={(e) => { e.preventDefault(); send.mutate(); }} className="space-y-4 rounded-lg bg-paper p-5">
+      <h3 className="text-lg">Write a review</h3>
+      <p className="text-sm text-muted">Reviews open once your order has been delivered.</p>
+      <fieldset>
+        <legend className="mb-1 text-sm font-medium">Your rating</legend>
+        <div className="flex">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <label key={n} className="p-1 has-focus-visible:outline-2 has-focus-visible:outline-accent">
+              <input type="radio" name="rating" value={n} checked={rating === n} onChange={() => setRating(n)} className="sr-only" />
+              <span className="sr-only">{plural(n, "star")}</span>
+              <Star aria-hidden className={`size-6 ${n <= rating ? "fill-ink text-ink" : "text-ink/30"}`} />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <Textarea label="Comment (optional)" value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)} />
+      <FormError>{send.isError && errorMessage(send.error)}</FormError>
+      <Button type="submit" disabled={!rating} loading={send.isPending}>Post review</Button>
+    </form>
   );
 };
 
 const ProductDetail = () => {
-  const { id }          = useParams<{ id: string }>();
-  const navigate        = useNavigate();
-  const { auth }        = useAuth();
-  const { refreshCart } = useCart();
-  const axiosAuth       = useAxiosPrivate();
-  const { toast }       = useToast();
+  const { id = "" } = useParams();
+  const { user } = useAuth();
+  const { add, busy, quantityOf } = useCart();
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const [qty, setQty] = useState(1);
+  const [shown, setShown] = useState(0);
 
-  const [product,   setProduct]   = useState<Product | null>(null);
-  const [loading,   setLoading]   = useState(true);
-  const [activeImg, setActiveImg] = useState(0);
-  const [adding,    setAdding]    = useState(false);
-  const [inWishlist, setInWishlist] = useState(false);
+  const { data: product, isPending, error, refetch } = useQuery({ queryKey: ["product", id], queryFn: async () => (await api.get<Product>(`/products/${id}`)).data });
+  const { data: wishlist = [] } = useQuery({ queryKey: ["wishlist"], queryFn: async () => (await api.get<Product[]>("/users/me/wishlist")).data, enabled: Boolean(user) });
+  const saved = wishlist.some((p) => p._id === id);
+  const toggle = useMutation({
+    mutationFn: () => api.post(`/users/me/wishlist/${id}`),
+    onSuccess: async () => { toast(saved ? "Removed from your wishlist" : "Saved to your wishlist", "success"); await queryClient.invalidateQueries({ queryKey: ["wishlist"] }); },
+    onError: (e) => toast(errorMessage(e), "error"),
+  });
 
-  const [rating,           setRating]           = useState(0);
-  const [comment,          setComment]          = useState("");
-  const [submittingReview, setSubmittingReview] = useState(false);
+  if (isPending) return <><WakingUp /><div className="grid gap-10 md:grid-cols-2"><Skeleton className="aspect-4/5" /><div className="space-y-4"><Skeleton className="h-10 w-3/4" /><Skeleton className="h-6 w-1/4" /><Skeleton className="h-32" /></div></div></>;
+  if (error) return <Failed message={errorMessage(error)} retry={() => void refetch()} />;
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await axiosPublic.get(`/products/${id}`);
-        setProduct(res.data);
-      } catch {
-        toast("Product not found", "error");
-        navigate("/");
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [id]);
-
-  const handleAddToCart = async () => {
-    if (!auth?.accessToken) { navigate("/login"); return; }
-    setAdding(true);
-    try {
-      await addToCart(axiosAuth, { productId: product!._id, qty: 1 });
-      await refreshCart();
-      toast(`"${product!.name}" added to cart`, "success");
-    } catch { toast("Failed to add to cart", "error"); }
-    finally { setAdding(false); }
-  };
-
-  const handleToggleWishlist = async () => {
-    if (!auth?.accessToken) { navigate("/login"); return; }
-    try {
-      await axiosAuth.post(`/users/me/wishlist/${product!._id}`);
-      setInWishlist((v) => !v);
-      toast(inWishlist ? "Removed from wishlist" : "Saved to wishlist", "success");
-    } catch { toast("Failed to update wishlist", "error"); }
-  };
-
-  const handleSubmitReview = async () => {
-    if (!auth?.accessToken) { navigate("/login"); return; }
-    if (!rating) { toast("Please select a star rating", "warning"); return; }
-    setSubmittingReview(true);
-    try {
-      const res = await axiosAuth.post(`/products/${product!._id}/reviews`, { rating, comment });
-      setProduct((prev) => prev ? {
-        ...prev,
-        ratingAvg: res.data.ratingAvg,
-        ratingCount: res.data.ratingCount,
-        reviews: [...prev.reviews, res.data.review],
-      } : prev);
-      setRating(0); setComment("");
-      toast("Review submitted!", "success");
-    } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to submit review", "error");
-    } finally { setSubmittingReview(false); }
-  };
-
-  if (loading) return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 40 }}>
-      <Skeleton height="460px" radius="var(--radius-xl)" />
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-        <Skeleton height="32px" width="70%" />
-        <Skeleton height="20px" width="45%" />
-        <Skeleton height="56px" />
-        <Skeleton height="48px" width="180px" radius="var(--radius-md)" />
-      </div>
-    </div>
-  );
-
-  if (!product) return null;
-
-  const outOfStock = product.stock === 0;
-
+  const left = Math.max(0, product.stock - quantityOf(id));
+  const reviews = [...(product.reviews ?? [])].reverse();
   return (
-    <div>
-      {/* Breadcrumb */}
-      <nav style={{ marginBottom: 24, fontSize: 13, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 8 }}>
-        <button onClick={() => navigate("/")}
-          style={{ background: "none", border: "none", cursor: "pointer", color: "var(--brand-500)", fontSize: 13, padding: 0, fontFamily: "var(--font-body)" }}>
-          Products
-        </button>
-        <span>›</span>
-        <span style={{ color: "var(--text-primary)", fontWeight: 500 }}>{product.name}</span>
+    <>
+      <title>{`${product.name} | ShopCart Co.`}</title>
+      <nav aria-label="Breadcrumb" className="mb-6 text-sm text-muted">
+        <Link to="/shop" className="hover:underline">Shop</Link>
+        {product.category && <> / <Link to={`/shop?${new URLSearchParams({ category: product.category })}`} className="hover:underline">{product.category}</Link></>}
       </nav>
-
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 48, marginBottom: 64 }}>
-        {/* ── Images ── */}
+      <div className="grid gap-8 md:grid-cols-2 md:gap-14">
         <div>
-          <div style={{
-            borderRadius: "var(--radius-xl)", overflow: "hidden",
-            background: "var(--gray-100)", aspectRatio: "4/3", position: "relative",
-            marginBottom: 12,
-          }}>
-            {product.images?.[activeImg] ? (
-              <img src={product.images[activeImg]} alt={product.name}
-                style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            ) : (
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", fontSize: 72, color: "var(--gray-300)" }}>📦</div>
-            )}
-          </div>
-          {product.images?.length > 1 && (
-            <div style={{ display: "flex", gap: 8 }}>
-              {product.images.map((img, i) => (
-                <button key={i} onClick={() => setActiveImg(i)}
-                  style={{
-                    width: 68, height: 68, borderRadius: "var(--radius-md)",
-                    overflow: "hidden", padding: 0, cursor: "pointer",
-                    border: `2.5px solid ${i === activeImg ? "var(--brand-500)" : "var(--border)"}`,
-                    background: "var(--gray-100)", transition: "border-color var(--transition-fast)",
-                  }}>
-                  <img src={img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          <Photo src={product.images[shown]} alt={product.name} width={1100} eager className="aspect-4/5 rounded-lg" />
+          {product.images.length > 1 && (
+            <div className="mt-3 flex gap-3">
+              {product.images.map((src, i) => (
+                <button key={src} onClick={() => setShown(i)} aria-label={`Photo ${i + 1}`} aria-pressed={i === shown} className={`size-18 overflow-hidden rounded-md ${i === shown ? "ring-2 ring-ink ring-offset-2" : "opacity-70 hover:opacity-100"}`}>
+                  <Photo src={src} alt="" width={160} className="size-full" />
                 </button>
               ))}
             </div>
           )}
         </div>
-
-        {/* ── Info ── */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          {product.category && (
-            <span style={{
-              display: "inline-block", width: "fit-content",
-              fontSize: 11, fontWeight: 700, textTransform: "uppercase",
-              letterSpacing: "0.1em", color: "var(--brand-500)",
-              background: "var(--brand-50)", padding: "3px 10px",
-              borderRadius: "var(--radius-full)",
-            }}>{product.category}</span>
-          )}
-
-          <h1 style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)", margin: 0, lineHeight: 1.2 }}>{product.name}</h1>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <Stars rating={product.ratingAvg} />
-            <span style={{ fontSize: 14, color: "var(--text-secondary)" }}>
-              {product.ratingAvg > 0
-                ? `${product.ratingAvg.toFixed(1)} (${product.ratingCount} review${product.ratingCount !== 1 ? "s" : ""})`
-                : "No reviews yet"}
-            </span>
+        <div className="md:sticky md:top-24 md:self-start">
+          <h1 className="text-3xl sm:text-4xl">{product.name}</h1>
+          <p className="mt-3 text-xl tabular-nums">{money(product.price)}</p>
+          {product.ratingCount > 0 && <a href="#reviews" className="mt-3 inline-block"><Stars rating={product.ratingAvg} count={product.ratingCount} /></a>}
+          {product.description && <p className="mt-6 whitespace-pre-line leading-relaxed text-muted">{product.description}</p>}
+          <p className={`mt-6 text-sm font-medium ${product.stock === 0 ? "text-danger" : product.stock <= 5 ? "text-warn" : "text-accent"}`}>
+            {product.stock === 0 ? "Sold out" : product.stock <= 5 ? `Only ${product.stock} left` : "In stock"}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            {product.stock > 0 && <Quantity label={product.name} value={Math.min(qty, Math.max(1, left))} max={left} onChange={setQty} />}
+            <Button className="min-w-44 flex-1" disabled={left === 0} loading={busy} onClick={() => void add(product, Math.min(qty, left)).then(() => setQty(1))}>
+              {product.stock === 0 ? "Sold out" : left === 0 ? "All in your cart" : "Add to cart"}
+            </Button>
+            <Button variant="outline" aria-pressed={saved} aria-label={saved ? "Remove from wishlist" : "Save to wishlist"} loading={toggle.isPending}
+              onClick={() => (user ? toggle.mutate() : navigate("/login", { state: { from: location.pathname } }))}>
+              {!toggle.isPending && <Heart className={`size-4 ${saved ? "fill-ink" : ""}`} />}
+            </Button>
           </div>
-
-          <div style={{ fontFamily: "var(--font-display)", fontSize: "2.2rem", fontWeight: 700, color: "var(--brand-800)", lineHeight: 1 }}>
-            ${product.price.toFixed(2)}
-          </div>
-
-          {product.description && (
-            <p style={{ fontSize: 15, lineHeight: 1.7, color: "var(--text-secondary)", margin: 0 }}>
-              {product.description}
-            </p>
-          )}
-
-          {/* Stock indicator */}
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{
-              width: 8, height: 8, borderRadius: "50%", flexShrink: 0,
-              background: outOfStock ? "var(--error)" : product.stock <= 5 ? "var(--warning)" : "var(--success)",
-            }} />
-            <span style={{
-              fontSize: 13, fontWeight: 600,
-              color: outOfStock ? "var(--error)" : product.stock <= 5 ? "var(--warning)" : "var(--success)",
-            }}>
-              {outOfStock ? "Out of stock" : product.stock <= 5 ? `Only ${product.stock} left` : "In stock"}
-            </span>
-          </div>
-
-          {/* CTAs */}
-          <div style={{ display: "flex", gap: 12 }}>
-            <button
-              onClick={handleAddToCart}
-              disabled={adding || outOfStock}
-              className="btn-brand"
-              style={{ flex: 1, padding: "13px 20px", fontSize: 15, opacity: outOfStock ? 0.5 : 1 }}
-            >
-              {adding ? "Adding…" : outOfStock ? "Out of Stock" : "Add to Cart"}
-            </button>
-            <button
-              onClick={handleToggleWishlist}
-              title={inWishlist ? "Remove from wishlist" : "Save to wishlist"}
-              style={{
-                padding: "13px 16px", fontSize: 20, lineHeight: 1,
-                background: inWishlist ? "#fef2f2" : "var(--surface)",
-                border: `1.5px solid ${inWishlist ? "#fca5a5" : "var(--border-strong)"}`,
-                borderRadius: "var(--radius-md)", cursor: "pointer",
-                transition: "all var(--transition-base)",
-              }}
-            >
-              {inWishlist ? "❤️" : "🤍"}
-            </button>
-          </div>
-
-          {product.tags?.length > 0 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {product.tags.map((tag) => (
-                <span key={tag} style={{
-                  fontSize: 12, padding: "3px 10px", background: "var(--gray-100)",
-                  borderRadius: "var(--radius-full)", color: "var(--text-secondary)",
-                }}>{tag}</span>
-              ))}
-            </div>
-          )}
+          <p className="mt-6 border-t border-line pt-6 text-sm text-muted">Free shipping on orders of $75 or more, otherwise $5.99.</p>
         </div>
       </div>
 
-      {/* ── Reviews ── */}
-      <div>
-        <h2 style={{ marginBottom: 24 }}>
-          Reviews
-          {product.ratingCount > 0 && (
-            <span style={{ fontSize: 16, fontFamily: "var(--font-body)", fontWeight: 400, color: "var(--text-muted)", marginLeft: 12 }}>
-              {product.ratingAvg.toFixed(1)} / 5 · {product.ratingCount} review{product.ratingCount !== 1 ? "s" : ""}
-            </span>
-          )}
-        </h2>
-
-        {auth?.accessToken && (
-          <div className="card" style={{ padding: "24px", marginBottom: 28 }}>
-            <h4 style={{ marginBottom: 14 }}>Leave a Review</h4>
-            <Stars rating={rating} size={32} interactive onRate={setRating} />
-            <textarea
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="What did you think of this product?"
-              rows={3}
-              style={{
-                width: "100%", marginTop: 14, padding: "10px 14px",
-                border: "1.5px solid var(--border-strong)", borderRadius: "var(--radius-md)",
-                fontFamily: "var(--font-body)", fontSize: 14, resize: "vertical", outline: "none",
-              }}
-              onFocus={e => e.target.style.borderColor = "var(--brand-400)"}
-              onBlur={e => e.target.style.borderColor = "var(--border-strong)"}
-            />
-            <button
-              onClick={handleSubmitReview}
-              disabled={submittingReview || !rating}
-              className="btn-brand"
-              style={{ marginTop: 14, opacity: !rating ? 0.5 : 1 }}
-            >
-              {submittingReview ? "Submitting…" : "Submit Review"}
-            </button>
-          </div>
-        )}
-
-        {product.reviews.length === 0 ? (
-          <div style={{
-            padding: "48px 24px", textAlign: "center",
-            background: "var(--gray-50)", borderRadius: "var(--radius-xl)",
-            color: "var(--text-muted)", fontSize: 14,
-          }}>
-            No reviews yet. {auth?.accessToken ? "Be the first to write one above!" : "Log in to leave a review."}
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            {product.reviews.map((r) => (
-              <div key={r._id} className="card" style={{ padding: "18px 22px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
-                  <div>
-                    <span style={{ fontWeight: 600, fontSize: 14 }}>{r.username}</span>
-                    <div style={{ marginTop: 4 }}><Stars rating={r.rating} size={13} /></div>
-                  </div>
-                  <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    {new Date(r.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
-                  </span>
-                </div>
-                {r.comment && (
-                  <p style={{ fontSize: 14, color: "var(--text-secondary)", margin: 0, lineHeight: 1.65 }}>{r.comment}</p>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+      <section id="reviews" className="mt-20 scroll-mt-24 border-t border-line pt-10">
+        <h2 className="mb-6 text-2xl">Reviews</h2>
+        <div className="grid gap-10 md:grid-cols-[1fr_22rem]">
+          {reviews.length ? (
+            <ul className="space-y-7">
+              {reviews.map((r) => (
+                <li key={r._id}>
+                  <Stars rating={r.rating} />
+                  {r.comment && <p className="mt-2">{r.comment}</p>}
+                  <p className="mt-1.5 text-sm text-muted">{r.username}, {date(r.createdAt)}</p>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-muted">No reviews yet.</p>}
+          {user ? <ReviewForm id={id} /> : <p className="text-sm text-muted">Bought this? <Link to="/login" state={{ from: location.pathname }} className="font-medium text-ink underline">Sign in</Link> to review it.</p>}
+        </div>
+      </section>
+    </>
   );
 };
 

@@ -2,11 +2,11 @@
 
 <!-- progress:start -->
 ```text
-Overall                         ████████░░░░░░░░░░░░  42%   20 of 47 tasks
+Overall                         ██████████████░░░░░░  72%   34 of 47 tasks
 
 Phase 1  Stability and payments ████████████████████ 100%   Done
 Phase 2  Backend in TypeScript  ████████████████████ 100%   Done
-Phase 3  Frontend rebuild       ░░░░░░░░░░░░░░░░░░░░   0%   Not started
+Phase 3  Frontend rebuild       ████████████████████ 100%   Done
 Phase 4  Reports and invoices   ░░░░░░░░░░░░░░░░░░░░   0%   Not started
 Phase 5  Docker, CI and release ░░░░░░░░░░░░░░░░░░░░   0%   Not started
 ```
@@ -42,20 +42,20 @@ Tasks are ticked once their tests or checks pass. Details are in [CHANGES.md](CH
 
 ## Phase 3: Frontend rebuild
 
-- [ ] Tailwind set up with design tokens and shared components
-- [ ] One API client with a single shared token refresh; roles kept on reload
-- [ ] Home page, header, footer and mobile navigation
-- [ ] Product list: sort, price and stock filters, partial-word search
-- [ ] Product page with gallery and reviews
-- [ ] Guest cart that merges at login
-- [ ] Checkout: address entry, server-side totals, payment scripts loaded on selection
-- [ ] Order confirmation, history and detail pages
-- [ ] Account pages: sign-up, login, password reset, profile, wishlist
-- [ ] Admin: products, orders with refunds, coupons, paginated users
-- [ ] Admin charts working
-- [ ] Read-only demo admin with customer details masked
-- [ ] Pages lazy-loaded, usable on phones and by keyboard
-- [ ] Seed script with a realistic catalogue
+- [x] Tailwind set up with design tokens and shared components
+- [x] One API client with a single shared token refresh; roles kept on reload
+- [x] Home page, header, footer and mobile navigation
+- [x] Product list: sort, price and stock filters, partial-word search
+- [x] Product page with gallery and reviews
+- [x] Guest cart that merges at login
+- [x] Checkout: address entry, server-side totals, payment scripts loaded on selection
+- [x] Order confirmation, history and detail pages
+- [x] Account pages: sign-up, login, password reset, profile, wishlist
+- [x] Admin: products, orders with refunds, coupons, paginated users
+- [x] Admin charts working
+- [x] Read-only demo admin with customer details masked
+- [x] Pages lazy-loaded, usable on phones and by keyboard
+- [x] Seed script with a realistic catalogue
 
 ## Phase 4: Reports and invoices
 

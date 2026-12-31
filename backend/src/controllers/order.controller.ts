@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { canTransition, Order, ORDER_STATUSES, type OrderDoc, type OrderStatus } from "../models/Order.js";
 import { refundOrder, releaseOrder } from "../services/orders.js";
+import { isDemo } from "../middleware/verifyJWT.js";
 import { AppError } from "../utils/apiError.js";
+import { maskOrder } from "../utils/mask.js";
 import { escapeRegex, idParams, paging, route } from "../utils/route.js";
 
 const filters = paging.extend({ status: z.preprocess((v) => v || undefined, z.enum(ORDER_STATUSES).optional()) });
@@ -47,11 +49,14 @@ export const cancelOrder = route({ params: idParams }, async ({ params, user }) 
 
 /* ── Admin ── */
 
-export const getAllOrders = route({ query: filters.extend({ search: z.string().trim().max(100).optional() }) }, ({ query }) =>
-  list({
+export const getAllOrders = route({ query: filters.extend({ search: z.string().trim().max(100).optional() }) }, async ({ query, user }) => {
+  const result = await list({
     ...(query.status && { status: query.status }),
-    ...(query.search && { user: { $regex: escapeRegex(query.search), $options: "i" } }),
-  }, query));
+    // The demo can't search by name, since matches would reveal who exists
+    ...(query.search && !isDemo(user) && { user: { $regex: escapeRegex(query.search), $options: "i" } }),
+  }, query);
+  return isDemo(user) ? { ...result, orders: result.orders.map((order) => maskOrder(order.toObject())) } : result;
+});
 
 export const updateOrderStatus = route(
   { params: idParams, body: z.object({ status: z.enum(ORDER_STATUSES), adminNote: z.string().trim().max(500).optional() }) },

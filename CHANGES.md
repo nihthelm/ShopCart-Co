@@ -2,6 +2,30 @@
 
 Newest first.
 
+## Phase 3: Frontend rebuild (2026-12-31)
+
+**Shopping**
+- New design built with Tailwind CSS and a small set of shared components. Every page fits a phone screen.
+- New home page. The shop can be sorted and filtered by category, price and stock, and search matches part of a word. Filters are kept in the address, so a filtered page can be shared.
+- Guests can fill a cart before signing in. It moves to their account when they do.
+- Checkout has its own address form, and totals come only from the API. Stripe or Razorpay is downloaded only when it's chosen.
+- Order pages show progress and let customers cancel. A paid order is refunded.
+
+**Admin**
+- The dashboard has working charts, with a table view of the same figures.
+- Orders can be shipped, delivered or refunded. Users are paged and searchable.
+- A read-only demo admin can look around with customer details hidden.
+
+**Code**
+- One API client renews expired sessions, and TanStack Query handles loading and caching.
+- Pages other than the home page are downloaded when first opened.
+- Upgraded to React 19 and Vite 8. `npm audit` reports no known vulnerabilities, and lint runs again.
+
+**Catalogue**
+- `npm run seed` adds 37 products, two coupons and the demo admin. It is safe to run again and asks for a flag before touching a database that isn't local. The photos are CC0, and each one is credited in `backend/scripts/catalogue.json`.
+
+Tested: 99 API tests, plus a run in Chrome from guest cart to payment, refund, demo admin and admin tasks, and a width check of 13 pages at phone size.
+
 ## Phase 2: Backend in TypeScript (2026-12-31)
 
 **Code**
