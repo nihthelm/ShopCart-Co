@@ -2,9 +2,9 @@
 
 <!-- progress:start -->
 ```text
-Overall                         ██░░░░░░░░░░░░░░░░░░  13%   6 of 44 tasks
+Overall                         ███░░░░░░░░░░░░░░░░░  15%   7 of 44 tasks
 
-Phase 1  Urgent fixes           █████████████████░░░  85%   In progress
+Phase 1  Urgent fixes           ████████████████████ 100%   Done
 Phase 2  Backend in TypeScript  ░░░░░░░░░░░░░░░░░░░░   0%   Not started
 Phase 3  Frontend rebuild       ░░░░░░░░░░░░░░░░░░░░   0%   Not started
 Phase 4  Reports and invoices   ░░░░░░░░░░░░░░░░░░░░   0%   Not started
@@ -15,7 +15,7 @@ Phase 5  Docker, CI and release ░░░░░░░░░░░░░░░░
 A task is ticked only when its test or check has passed. Code that is written but untested counts as not done. What changed and why is in [CHANGES.md](CHANGES.md).
 
 **Now:** Phase 1 is ready for review. Next: Phase 2, starting with the TypeScript conversion.
-**Blocked:** removing the old log files from git (waiting on the repo owner)
+**Blocked:** nothing
 
 ## Phase 1: Urgent fixes
 
@@ -25,7 +25,7 @@ A task is ticked only when its test or check has passed. Code that is written bu
 - [x] Orders are created only through the payment flow
 - [x] Payment confirmation is tied to its order and customer
 - [x] Razorpay charges the converted rupee amount, shown before paying
-- [ ] Server logs are no longer committed
+- [x] Server logs are no longer committed
 
 ## Phase 2: Backend in TypeScript
 
