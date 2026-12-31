@@ -5,6 +5,7 @@ import { register } from "../api/auth.api";
 const Register = () => {
   const navigate = useNavigate();
   const [user, setUser] = useState("");
+  const [email, setEmail] = useState("");
   const [pwd, setPwd] = useState("");
   const [confirmPwd, setConfirmPwd] = useState("");
   const [error, setError] = useState("");
@@ -20,10 +21,10 @@ const Register = () => {
     if (pwd !== confirmPwd) { setError("Passwords do not match"); return; }
     setLoading(true);
     try {
-      await register({ user, pwd });
+      await register({ user, email, pwd });
       navigate("/login");
-    } catch {
-      setError("Username already taken. Try another.");
+    } catch (err: any) {
+      setError(err.response?.data?.fields?.[0]?.message || err.response?.data?.message || "Could not create your account. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -79,6 +80,18 @@ const Register = () => {
                 onChange={(e) => setUser(e.target.value)}
                 required
                 autoComplete="username"
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Email</label>
+              <input
+                type="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
               />
             </div>
 

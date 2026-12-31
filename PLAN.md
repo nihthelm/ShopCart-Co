@@ -2,10 +2,10 @@
 
 <!-- progress:start -->
 ```text
-Overall                         ██░░░░░░░░░░░░░░░░░░  14%   7 of 47 tasks
+Overall                         ████████░░░░░░░░░░░░  42%   20 of 47 tasks
 
 Phase 1  Stability and payments ████████████████████ 100%   Done
-Phase 2  Backend in TypeScript  ░░░░░░░░░░░░░░░░░░░░   0%   Not started
+Phase 2  Backend in TypeScript  ████████████████████ 100%   Done
 Phase 3  Frontend rebuild       ░░░░░░░░░░░░░░░░░░░░   0%   Not started
 Phase 4  Reports and invoices   ░░░░░░░░░░░░░░░░░░░░   0%   Not started
 Phase 5  Docker, CI and release ░░░░░░░░░░░░░░░░░░░░   0%   Not started
@@ -26,19 +26,19 @@ Tasks are ticked once their tests or checks pass. Details are in [CHANGES.md](CH
 
 ## Phase 2: Backend in TypeScript
 
-- [ ] Convert `backend/src` to strict TypeScript
-- [ ] Express 5 and patched dependencies
-- [ ] One pricing module and `POST /checkout/quote`
-- [ ] Stock reserved at checkout and released on expiry, failure or cancellation
-- [ ] One order-completion path shared by the browser callback and webhooks
-- [ ] Webhook signatures checked on the raw body, repeated events ignored
-- [ ] Cancelling a paid order refunds it and restocks
-- [ ] Per-device sessions with hashed, rotating refresh tokens
-- [ ] Zod validation on every route
-- [ ] Rate limits, security headers, structured logs, safe error messages
-- [ ] Email collected at sign-up
-- [ ] Unused code removed
-- [ ] Request IDs on logs and errors, and a readiness check
+- [x] Convert `backend/src` to strict TypeScript
+- [x] Express 5 and patched dependencies
+- [x] One pricing module and `POST /checkout/quote`
+- [x] Stock reserved at checkout and released on expiry, failure or cancellation
+- [x] One order-completion path shared by the browser callback and webhooks
+- [x] Webhook signatures checked on the raw body, repeated events ignored
+- [x] Cancelling a paid order refunds it and restocks
+- [x] Per-device sessions with hashed, rotating refresh tokens
+- [x] Zod validation on every route
+- [x] Rate limits, security headers, structured logs, safe error messages
+- [x] Email collected at sign-up
+- [x] Unused code removed
+- [x] Request IDs on logs and errors, and a readiness check
 
 ## Phase 3: Frontend rebuild
 

@@ -2,6 +2,35 @@
 
 Newest first.
 
+## Phase 2: Backend in TypeScript (2026-12-31)
+
+**Code**
+- The backend is strict TypeScript on Express 5. Every route checks its input with Zod before any other code runs.
+- Totals are worked out in one place, `services/pricing.ts`, in whole cents. `POST /checkout/quote` returns them to the site.
+- Outdated packages were upgraded, and code that was never used was removed.
+
+**Stock and payments**
+- Checkout holds stock for 30 minutes. The check and the change are a single database update inside a transaction. In a test, 50 simultaneous checkouts for 10 units sell exactly 10.
+- Stock goes back if a payment fails, the hold runs out, or a paid order is cancelled before shipping.
+- Cancelling a paid order refunds it through Stripe or Razorpay. A payment that arrives after the items have sold out is refunded.
+- Repeated webhook events are ignored.
+- Checkout needs a delivery address.
+
+**Accounts**
+- Each device has its own session. Refresh tokens change on every use and only their hashes are stored. Using an old one ends that session.
+- Resetting a password or disabling an account ends all of its sessions.
+- Sign-up asks for an email, so password resets can reach every new account.
+- Reloading keeps admin access, and an expired token is renewed without interrupting the page.
+
+**Operations**
+- Structured logs with a request ID that is also returned in error replies.
+- `/health/ready` reports whether the database can be reached.
+- Rate limits on sign-up, login, password reset, token refresh and price quotes.
+
+**Deploying:** the API now has a build step. Build with `npm ci --include=dev && npm run build`, start with `node dist/server.js`.
+
+Tested: 93 automated tests, plus a run through sign-up, checkout, a Stripe test payment and a refund in Chrome.
+
 ## Stripe card form (2026-12-31)
 
 - The card form now loads every time checkout is opened, not only on the first visit.
@@ -14,7 +43,7 @@ Newest first.
 - The server answers bad input with a 400 and keeps running. Errors in async route handlers now reach the error handler.
 - In production, a server error no longer returns its internal message.
 - Files: `app.js`, `middleware/errorHandler.js`, `utils/isText.js`, and the auth controllers.
-- Tested: `tests/server-stability.test.mjs` runs the real server as a separate process.
+- Tested: `tests/server-stability.test.ts` runs the real server as a separate process.
 
 **Payments**
 - Orders are created only by the payment routes.
@@ -22,12 +51,12 @@ Newest first.
 - The browser and the webhook share one completion step, so stock, coupon use and the cart change once, whichever arrives first.
 - Webhook signatures are checked against the exact bytes received. Webhooks are refused until `RAZORPAY_WEBHOOK_SECRET` is set.
 - Files: `controllers/payment.controller.js`, `controllers/order.controller.js`, `models/Order.js`, and the payment and order routes.
-- Tested: `tests/razorpay.test.mjs`, `tests/orders.test.mjs`.
+- Tested: `tests/payments.test.ts`, `tests/orders.test.ts`.
 
 **Currency**
 - Shop prices are in USD, so Razorpay is now sent the converted rupee amount. Checkout shows it before payment, and the rate is saved on the order. Set `USD_INR_RATE` to change the rate (default 92.5).
 - Files: `utils/currency.js`, `controllers/payment.controller.js`, `Checkout.tsx`, `render.yaml`.
-- Tested: `tests/currency.test.mjs`, a real order in Razorpay test mode, and checkout opened in Chrome.
+- Tested: `tests/currency.test.ts`, a real order in Razorpay test mode, and checkout opened in Chrome.
 
 **Tooling**
 - The backend lockfile matches `package.json` again, so `npm ci` works.

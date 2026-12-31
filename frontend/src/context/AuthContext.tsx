@@ -1,9 +1,16 @@
 import { createContext, useState, ReactNode } from "react";
+import { jwtDecode } from "jwt-decode";
 
 type AuthState = {
   user?: string;
   roles?: number[];
   accessToken?: string;
+};
+
+/** Reads the user's name and roles from the token, after login and after a reload. */
+export const authFromToken = (accessToken: string): AuthState => {
+  const { UserInfo } = jwtDecode<{ UserInfo: { username: string; roles: number[] } }>(accessToken);
+  return { user: UserInfo.username, roles: UserInfo.roles, accessToken };
 };
 
 type AuthContextType = {
