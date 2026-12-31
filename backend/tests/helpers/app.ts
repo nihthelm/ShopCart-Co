@@ -10,6 +10,7 @@ import { stripeGateway } from "../../src/gateways/stripe.js";
 import { Cart } from "../../src/models/Cart.js";
 import { Coupon } from "../../src/models/Coupon.js";
 import { Order } from "../../src/models/Order.js";
+import { OutboxJob } from "../../src/models/OutboxJob.js";
 import { Product } from "../../src/models/Product.js";
 import { Session } from "../../src/models/Session.js";
 import { User } from "../../src/models/User.js";
@@ -20,7 +21,7 @@ export const ADMIN = [2001, 5150];
 export const connect = async () => {
   await mongoose.connect(process.env.MONGODB_URI!);
   // Unique rules must exist before tests rely on them
-  await Promise.all([Cart, Coupon, Order, Product, Session, User, WebhookEvent].map((m) => m.init()));
+  await Promise.all([Cart, Coupon, Order, OutboxJob, Product, Session, User, WebhookEvent].map((m) => m.init()));
 };
 export const disconnect = async () => {
   await mongoose.connection.dropDatabase();
@@ -87,4 +88,4 @@ export const stripeEvent = (type: string, object: object, id = `evt_${randomByte
   return request(app).post(path).set("Content-Type", "application/json").set("stripe-signature", signature).send(payload);
 };
 
-export { app, Cart, Coupon, mongoose, Order, Product, request, Session, User };
+export { app, Cart, Coupon, mongoose, Order, OutboxJob, Product, request, Session, User };

@@ -43,6 +43,8 @@ export interface Order extends Breakdown {
   chargeCurrency?: string;
   chargeAmount?: number;
   exchangeRate?: number;
+  /** Set once the invoice can be downloaded. */
+  invoiceKey?: string;
   createdAt: string;
 }
 export interface OrderPage { orders: Order[]; total: number; page: number; totalPages: number }
@@ -68,3 +70,10 @@ export interface Analytics {
   lowStock: { _id: string; name: string; stock: number }[];
 }
 export interface Stats { totalUsers: number; totalProducts: number; totalOrders: number; totalRevenue: number }
+
+export type SalesReports = { enabled: false } | {
+  enabled: true;
+  monthly: { month: string; revenue: number; orders: number; newCustomers: number; growthPercent: number | null }[];
+  customers: { customers: number; repeatCustomers: number; repeatRatePercent: number; averageSpend: number };
+  coupons: { code: string | null; orders: number; revenue: number; discount: number; averageOrder: number; sharePercent: number }[];
+};

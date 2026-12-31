@@ -9,6 +9,7 @@ import { Order, type OrderDoc } from "../models/Order.js";
 import { Product } from "../models/Product.js";
 import { User } from "../models/User.js";
 import { AppError } from "../utils/apiError.js";
+import { enqueue } from "./outbox.js";
 import { quote } from "./pricing.js";
 
 /*
@@ -112,7 +113,7 @@ export const releaseOrder = async (order: OrderDoc) => {
  * report the same payment; only the first call changes anything.
  */
 export const finalizePaidOrder = async (orderId: unknown, transactionId: string) => {
-  const paid = { paymentStatus: "paid", status: "processing", transactionId } as const;
+  const paid = { paymentStatus: "paid", status: "processing", transactionId, paidAt: new Date() } as const;
   try {
     await inTransaction(async (session) => {
       const before = await Order.findOneAndUpdate(
@@ -127,6 +128,7 @@ export const finalizePaidOrder = async (orderId: unknown, transactionId: string)
         if (before.couponCode) await Coupon.updateOne({ code: before.couponCode }, { $inc: { usedCount: 1 } }, { session });
       }
       await Cart.deleteOne({ user: before.user }, { session });
+      await enqueue(before._id, "paid", session);
     });
   } catch (err) {
     if (!(err instanceof OutOfStock)) throw err;
@@ -145,7 +147,9 @@ export const completeRefund = (orderId: unknown) =>
     order.status = order.refundTo ?? "refunded";
     order.paymentStatus = "refunded";
     order.stockReserved = false;
+    order.refundedAt = new Date();
     await order.save({ session });
+    await enqueue(order._id, "refunded", session);
   });
 
 /** Returns the customer's money, then closes the order as cancelled or refunded. */

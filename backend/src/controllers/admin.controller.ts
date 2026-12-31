@@ -2,6 +2,8 @@ import { z } from "zod";
 import { Order } from "../models/Order.js";
 import { Product } from "../models/Product.js";
 import { User } from "../models/User.js";
+import { logger } from "../config/logger.js";
+import { reports } from "../services/reports.js";
 import { endAllSessions } from "../services/sessions.js";
 import { AppError } from "../utils/apiError.js";
 import { isDemo } from "../middleware/verifyJWT.js";
@@ -83,4 +85,15 @@ export const getAnalytics = route({ query: z.object({ days: z.coerce.number().in
     Product.find({ stock: { $lte: 10 }, isDeleted: false }).select("name stock").sort({ stock: 1 }).limit(10),
   ]);
   return { dailyRevenue, topProducts, statusBreakdown, lowStock };
+});
+
+/** Sales reports from PostgreSQL. They hold totals only, so the demo admin can see them too. */
+export const getReports = route({}, async () => {
+  if (!reports.enabled) return { enabled: false };
+  try {
+    return { enabled: true, ...(await reports.read()) };
+  } catch (err) {
+    logger.error({ err }, "Reading the sales reports failed");
+    throw new AppError(503, "Sales reports aren't available right now. Please try again shortly.");
+  }
 });

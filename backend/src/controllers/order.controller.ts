@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { canTransition, Order, ORDER_STATUSES, type OrderDoc, type OrderStatus } from "../models/Order.js";
+import { invoiceNumber, invoices } from "../services/invoices.js";
 import { refundOrder, releaseOrder } from "../services/orders.js";
 import { isDemo } from "../middleware/verifyJWT.js";
 import { AppError } from "../utils/apiError.js";
@@ -43,6 +44,12 @@ const ownOrder = async (id: string, username: string) => {
 };
 
 export const getOrderById = route({ params: idParams }, ({ params, user }) => ownOrder(params.id, user.username));
+
+export const getInvoice = route({ params: idParams }, async ({ params, user }) => {
+  const order = await ownOrder(params.id, user.username);
+  if (!order.invoiceKey || !invoices.enabled) throw new AppError(404, "The invoice isn't ready yet");
+  return { url: await invoices.link(order.invoiceKey, `${invoiceNumber(order)}.pdf`) };
+});
 
 export const cancelOrder = route({ params: idParams }, async ({ params, user }) =>
   changeStatus(await ownOrder(params.id, user.username), "cancelled"));

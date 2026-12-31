@@ -45,6 +45,10 @@ const photo = async ({ name, image }: Item) => {
   return uploaded.secure_url;
 };
 
+// Every photo is ready before the database is touched, so a failed upload changes nothing in the shop
+const photos: string[] = [];
+for (let i = 0; i < products.length; i += 4) photos.push(...(await Promise.all(products.slice(i, i + 4).map(photo))));
+
 await mongoose.connect(env.MONGODB_URI);
 
 const now = Date.now();
@@ -53,7 +57,7 @@ for (const [i, item] of products.entries()) {
   await Product.updateOne(
     { name, createdBy: "seed" },
     {
-      $set: { price, category, tags, description, images: [await photo(item)], isDeleted: false },
+      $set: { price, category, tags, description, images: [photos[i]], isDeleted: false },
       // Stock is only set the first time, so running this again doesn't undo sales
       $setOnInsert: { stock, reviews: [], ratingAvg: 0, ratingCount: 0, createdAt: new Date(now - i * 60_000) },
     },

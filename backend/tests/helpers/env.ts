@@ -30,4 +30,11 @@ Object.assign(process.env, {
   SMTP_USER: "fake",
   SMTP_PASS: "fake",
   FRONTEND_URL: "http://localhost:5173",
+  BREVO_API_KEY: "",
+  EMAIL_FROM: "",
+  DATABASE_URL: "",
+  S3_BUCKET: "",
+  S3_ENDPOINT: "",
+  AWS_ACCESS_KEY_ID: "",
+  AWS_SECRET_ACCESS_KEY: "",
 });

@@ -46,6 +46,10 @@ const orderSchema = new Schema(
     stripePaymentIntentId: String,
     razorpayOrderId: String,
     transactionId: String,
+    paidAt: Date,
+    refundedAt: Date,
+    /** Where the invoice is stored, once it has been made. */
+    invoiceKey: String,
     couponCode: String,
     couponDiscount: { type: Number, default: 0 },
     adminNote: String,
