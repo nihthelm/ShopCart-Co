@@ -19,7 +19,10 @@ import { User } from "../src/models/User.js";
  *
  * Running it again updates the same products. It never touches customers or orders.
  */
-interface Item { name: string; price: number; stock: number; category: string; tags: string[]; description: string; image: string }
+interface Item {
+  name: string; price: number; stock: number; category: string; tags: string[]; description: string;
+  image: string; photographer: string; source: string;
+}
 
 const flags = new Set(process.argv.slice(2));
 const host = new URL(env.MONGODB_URI.split(",")[0]!).hostname;
@@ -33,20 +36,28 @@ const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 const photo = async ({ name, image }: Item) => {
   if (!flags.has("--upload")) return image;
-  const uploaded = await cloudinary.uploader.upload(image, {
-    folder: "shopcart-catalogue", public_id: slug(name), overwrite: false, transformation: [{ width: 1600, crop: "limit", quality: "auto" }],
+  const response = await fetch(image, { headers: { "User-Agent": "shopcart-seed/1.0" } });
+  if (!response.ok) throw new Error(`Photo for ${name} replied ${response.status}`);
+  const data = Buffer.from(await response.arrayBuffer()).toString("base64");
+  const uploaded = await cloudinary.uploader.upload(`data:image/jpeg;base64,${data}`, {
+    folder: "shopcart-catalogue", public_id: slug(name), overwrite: false,
   });
   return uploaded.secure_url;
 };
 
 await mongoose.connect(env.MONGODB_URI);
 
-for (const item of products) {
-  const { image, ...fields } = item;
+const now = Date.now();
+for (const [i, item] of products.entries()) {
+  const { name, price, stock, category, tags, description } = item;
   await Product.updateOne(
-    { name: item.name, createdBy: "seed" },
-    { $set: { ...fields, images: [await photo(item)], isDeleted: false } },
-    { upsert: true },
+    { name, createdBy: "seed" },
+    {
+      $set: { price, category, tags, description, images: [await photo(item)], isDeleted: false },
+      // Stock is only set the first time, so running this again doesn't undo sales
+      $setOnInsert: { stock, reviews: [], ratingAvg: 0, ratingCount: 0, createdAt: new Date(now - i * 60_000) },
+    },
+    { upsert: true, timestamps: false },
   );
 }
 if (flags.has("--hide-others")) {

@@ -49,7 +49,7 @@ const Home = () => {
         ) : <Skeleton className="aspect-5/4 rounded-lg" />}
       </section>
 
-      <Section title="Best rated" to="/shop?sort=rating" link="See all">
+      <Section title="Good places to start" to="/shop?sort=rating" link="See all">
         {top.data ? <div className={productGrid}>{top.data.slice(1).map((p) => <ProductCard key={p._id} product={p} />)}</div> : <ProductGridSkeleton count={4} />}
       </Section>
 
