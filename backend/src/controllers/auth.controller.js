@@ -1,11 +1,12 @@
 const User = require("../models/User");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const isText = require("../utils/isText");
 
 const login = async (req, res) => {
   const { user, pwd } = req.body;
 
-  if (!user || !pwd) {
+  if (!isText(user) || !isText(pwd)) {
     return res.status(400).json({ message: "Username and password required" });
   }
 

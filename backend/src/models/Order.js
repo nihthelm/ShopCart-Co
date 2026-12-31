@@ -51,7 +51,12 @@ const orderSchema = new mongoose.Schema(
     paymentMethod:         { type: String, default: "card" },
     paymentStatus:         { type: String, enum: ["unpaid", "paid", "refunded"], default: "unpaid" },
     stripePaymentIntentId: { type: String },   // NO unique:true here — index below handles it
+    razorpayOrderId:       { type: String },
     transactionId:         String,
+    // What the gateway was asked to charge, when it differs from the USD total
+    chargeCurrency:        String,
+    chargeAmount:          { type: Number, min: 0 },   // smallest unit: paise or cents
+    exchangeRate:          { type: Number, min: 0 },   // units of chargeCurrency per 1 USD
     couponCode:            String,
     couponDiscount:        { type: Number, default: 0 },
     adminNote:             String,
@@ -63,6 +68,7 @@ const orderSchema = new mongoose.Schema(
 orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ stripePaymentIntentId: 1 }, { sparse: true, unique: true });
+orderSchema.index({ razorpayOrderId: 1 }, { sparse: true, unique: true });
 
 orderSchema.methods.canTransitionTo = function (newStatus) {
   return STATUS_TRANSITIONS[this.status]?.includes(newStatus) ?? false;

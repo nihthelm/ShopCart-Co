@@ -4,6 +4,7 @@ const Product = require("../models/Product");
 const Coupon = require("../models/Coupon");
 const User = require("../models/User");
 const crypto = require("crypto");
+const { razorpayCurrency, toCharge } = require("../utils/currency");
 
 const TAX_RATE = 0.08;
 const SHIPPING_FLAT = 5.99;
@@ -65,6 +66,34 @@ const buildOrderPayload = async (req) => {
     tax, shipping, totalAmount, shippingAddress,
     cart,
   };
+};
+
+/* ─────────────────────────────────────────────────
+   SHARED: complete an order once its payment is confirmed.
+   The browser and the webhook can both report the same payment.
+   Only the call that flips "unpaid" to "paid" goes on to change
+   coupon use, stock and the cart, so they change exactly once.
+───────────────────────────────────────────────── */
+const completePaidOrder = async (orderId, transactionId) => {
+  const order = await Order.findOneAndUpdate(
+    { _id: orderId, paymentStatus: "unpaid" },
+    { $set: { paymentStatus: "paid", status: "processing", transactionId } },
+    { new: true }
+  );
+  if (!order) return;
+
+  if (order.couponCode)
+    await Coupon.updateOne({ code: order.couponCode }, { $inc: { usedCount: 1 } });
+  for (const item of order.items)
+    await Product.updateOne({ _id: item.productId }, { $inc: { stock: -item.qty } });
+  await Cart.deleteOne({ user: order.user });
+};
+
+const signatureMatches = (secret, content, signature) => {
+  if (typeof signature !== "string") return false;
+  const expected = Buffer.from(crypto.createHmac("sha256", secret).update(content).digest("hex"));
+  const received = Buffer.from(signature);
+  return expected.length === received.length && crypto.timingSafeEqual(expected, received);
 };
 
 /* ─────────────────────────────────────────────────
@@ -140,17 +169,7 @@ const stripeWebhook = async (req, res) => {
     case "payment_intent.succeeded": {
       const intent = event.data.object;
       const order = await Order.findOne({ stripePaymentIntentId: intent.id });
-      if (order && order.paymentStatus !== "paid") {
-        order.paymentStatus = "paid";
-        order.transactionId  = intent.id;
-        order.status         = "processing";
-        await order.save();
-        if (order.couponCode)
-          await Coupon.findOneAndUpdate({ code: order.couponCode }, { $inc: { usedCount: 1 } });
-        for (const item of order.items)
-          await Product.findByIdAndUpdate(item.productId, { $inc: { stock: -item.qty } });
-        await Cart.findOneAndDelete({ user: order.user });
-      }
+      if (order) await completePaidOrder(order._id, intent.id);
       break;
     }
     case "payment_intent.payment_failed": {
@@ -174,6 +193,9 @@ const stripeWebhook = async (req, res) => {
    RAZORPAY
 ═══════════════════════════════════════════════ */
 
+// GET /payments/razorpay/rate — lets checkout show the converted price before paying
+const razorpayRate = (_req, res) => res.json(razorpayCurrency());
+
 // POST /payments/razorpay/create-order
 const razorpayCreateOrder = async (req, res) => {
   const Razorpay = require("razorpay");
@@ -195,20 +217,21 @@ const razorpayCreateOrder = async (req, res) => {
       paymentMethod: "razorpay",
     });
 
-    // Razorpay amounts are in paise (INR) or smallest currency unit
-    // For USD we still use cents; Razorpay supports multi-currency
-    const currency = process.env.RAZORPAY_CURRENCY || "INR";
-    const multiplier = currency === "INR" ? 100 : 100; // paise / cents
+    // Prices are in USD; Razorpay charges in its own currency, usually INR
+    const charge = toCharge(totalAmount);
 
     const rzpOrder = await instance.orders.create({
-      amount:   Math.round(totalAmount * multiplier),
-      currency,
+      amount:   charge.amount,
+      currency: charge.currency,
       receipt:  order._id.toString(),
       notes:    { orderId: order._id.toString(), username: req.user },
     });
 
     // Store Razorpay order id for verification
-    order.transactionId = rzpOrder.id;   // razorpay_order_id stored here
+    order.razorpayOrderId = rzpOrder.id;
+    order.chargeCurrency  = charge.currency;
+    order.chargeAmount    = charge.amount;
+    order.exchangeRate    = charge.rate;
     await order.save();
 
     res.json({
@@ -216,6 +239,7 @@ const razorpayCreateOrder = async (req, res) => {
       rzpOrderId:    rzpOrder.id,
       amount:        rzpOrder.amount,
       currency:      rzpOrder.currency,
+      rate:          charge.rate,
       keyId:         process.env.RAZORPAY_KEY_ID,
       orderId:       order._id,
       breakdown:     { subtotal, couponDiscount, tax, shipping, totalAmount },
@@ -235,76 +259,58 @@ const razorpayVerify = async (req, res) => {
     orderId,           // our internal order _id
   } = req.body;
 
-  // 1. Verify HMAC-SHA256 signature
-  const body = `${razorpay_order_id}|${razorpay_payment_id}`;
-  const expectedSig = crypto
-    .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-    .update(body)
-    .digest("hex");
-
-  if (expectedSig !== razorpay_signature) {
+  // 1. The signature proves Razorpay took this payment for this Razorpay order
+  if (!signatureMatches(
+    process.env.RAZORPAY_KEY_SECRET,
+    `${razorpay_order_id}|${razorpay_payment_id}`,
+    razorpay_signature
+  )) {
     return res.status(400).json({ message: "Payment verification failed: signature mismatch" });
   }
 
-  // 2. Update order
-  const order = await Order.findById(orderId);
+  // 2. The order must belong to this customer...
+  const order = await Order.findOne({ _id: String(orderId), user: req.user });
   if (!order) return res.status(404).json({ message: "Order not found" });
 
-  if (order.paymentStatus !== "paid") {
-    order.paymentStatus           = "paid";
-    order.status                  = "processing";
-    order.stripePaymentIntentId   = undefined;   // not stripe
-    order.transactionId           = razorpay_payment_id;
-    await order.save();
-
-    // Coupon usage
-    if (order.couponCode)
-      await Coupon.findOneAndUpdate({ code: order.couponCode }, { $inc: { usedCount: 1 } });
-
-    // Decrement stock
-    for (const item of order.items)
-      await Product.findByIdAndUpdate(item.productId, { $inc: { stock: -item.qty } });
-
-    // Clear cart
-    await Cart.findOneAndDelete({ user: order.user });
+  // 3. ...and be the one this payment was made for.
+  //    Orders from before razorpayOrderId existed kept it in transactionId.
+  if ((order.razorpayOrderId ?? order.transactionId) !== razorpay_order_id) {
+    return res.status(400).json({ message: "This payment is for a different order" });
   }
+
+  await completePaidOrder(order._id, razorpay_payment_id);
 
   res.json({ success: true, orderId: order._id });
 };
 
 // POST /payments/razorpay/webhook  (Razorpay async events)
 const razorpayWebhook = async (req, res) => {
-  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  const signature     = req.headers["x-razorpay-signature"];
-
-  if (webhookSecret) {
-    const digest = crypto
-      .createHmac("sha256", webhookSecret)
-      .update(JSON.stringify(req.body))
-      .digest("hex");
-
-    if (digest !== signature)
-      return res.status(400).json({ message: "Webhook signature mismatch" });
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  if (!secret) {
+    console.error("[razorpay] RAZORPAY_WEBHOOK_SECRET is not set, refusing webhook");
+    return res.status(503).json({ message: "Webhook not configured" });
   }
 
-  const event = req.body;
+  // req.body is the raw request, so the signature covers exactly what Razorpay sent
+  if (!Buffer.isBuffer(req.body) || !signatureMatches(secret, req.body, req.headers["x-razorpay-signature"])) {
+    return res.status(400).json({ message: "Webhook signature mismatch" });
+  }
+
+  const event = JSON.parse(req.body.toString("utf8"));
+  // Payments made outside the shop, such as payment links, have no order ID
+  const findOrder = async (rzpOrderId) =>
+    rzpOrderId && Order.findOne({ $or: [{ razorpayOrderId: rzpOrderId }, { transactionId: rzpOrderId }] });
 
   switch (event.event) {
     case "payment.captured": {
       const payment = event.payload.payment.entity;
-      // Find by razorpay_order_id stored as transactionId
-      const order = await Order.findOne({ transactionId: payment.order_id });
-      if (order && order.paymentStatus !== "paid") {
-        order.paymentStatus = "paid";
-        order.status        = "processing";
-        order.transactionId = payment.id;
-        await order.save();
-      }
+      const order = await findOrder(payment.order_id);
+      if (order) await completePaidOrder(order._id, payment.id);
       break;
     }
     case "payment.failed": {
       const payment = event.payload.payment.entity;
-      const order = await Order.findOne({ transactionId: payment.order_id });
+      const order = await findOrder(payment.order_id);
       if (order && order.paymentStatus === "unpaid") { order.status = "cancelled"; await order.save(); }
       break;
     }
@@ -322,5 +328,5 @@ const razorpayWebhook = async (req, res) => {
 module.exports = {
   validateCoupon,
   stripeCreateIntent, stripeWebhook,
-  razorpayCreateOrder, razorpayVerify, razorpayWebhook,
+  razorpayRate, razorpayCreateOrder, razorpayVerify, razorpayWebhook,
 };

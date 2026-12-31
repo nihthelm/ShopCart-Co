@@ -1,13 +1,13 @@
 const express = require("express");
 const router = express.Router();
 const {
-  createOrder, getMyOrders, getOrderById, cancelOrder,
+  getMyOrders, getOrderById, cancelOrder,
 } = require("../controllers/order.controller");
 const verifyJWT = require("../middleware/verifyJWT");
 
 router.use(verifyJWT);
 
-router.post("/", createOrder);
+// Orders are created by the payment routes, never directly.
 router.get("/me", getMyOrders);
 router.get("/:id", getOrderById);
 router.patch("/:id/cancel", cancelOrder);

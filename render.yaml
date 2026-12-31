@@ -46,6 +46,8 @@ services:
         sync: false
       - key: RAZORPAY_CURRENCY
         value: INR
+      - key: USD_INR_RATE
+        value: 92.5
 
       - key: SMTP_HOST
         value: smtp.gmail.com
