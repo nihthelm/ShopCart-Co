@@ -1,567 +1,182 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Stripe, StripeCardElement } from "@stripe/stripe-js";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import useAxiosPrivate from "../../hooks/useAxiosPrivate";
-import useCart from "../../hooks/useCart";
-import { useToast } from "../../context/ToastContext";
-import { Skeleton } from "../../components/common/Skeleton";
+import OrderSummary from "../../components/common/OrderSummary";
+import { Button, ButtonLink, Empty, FormError, PageTitle, Photo, Skeleton } from "../../components/common/ui";
+import { useAuth } from "../../context/AuthContext";
+import { useCart, useQuote } from "../../hooks/useCart";
+import { api, errorMessage } from "../../lib/api";
+import { charge, money } from "../../lib/format";
+import type { Address } from "../../lib/types";
+import AddressForm from "../user/AddressForm";
+import { getStripe, loadRazorpay, payWithRazorpay, type RazorpayOrder } from "./payment";
 
-/* ─── Types ─────────────────────────────────────────── */
-type CartItem  = { productId: { _id: string; name: string; price: number; images: string[] }; qty: number };
-type Address   = { _id: string; label: string; street: string; city: string; state: string; zip: string; country: string; isDefault: boolean };
-type Gateway   = "stripe" | "razorpay";
+type Method = "card" | "razorpay";
 
-interface Breakdown {
-  subtotal: number; couponDiscount: number;
-  tax: number; shipping: number; totalAmount: number;
-}
-
-/* ─── Stripe dynamic import helper ──────────────────── */
-const loadStripeJs = (): Promise<any> =>
-  new Promise((resolve, reject) => {
-    if ((window as any).Stripe) { resolve((window as any).Stripe); return; }
-    const s = document.createElement("script");
-    s.src = "https://js.stripe.com/v3/";
-    s.onload = () => resolve((window as any).Stripe);
-    s.onerror = reject;
-    document.head.appendChild(s);
-  });
-
-/* ─── Razorpay dynamic import helper ────────────────── */
-const loadRazorpayJs = (): Promise<any> =>
-  new Promise((resolve, reject) => {
-    if ((window as any).Razorpay) { resolve((window as any).Razorpay); return; }
-    const s = document.createElement("script");
-    s.src = "https://checkout.razorpay.com/v1/checkout.js";
-    s.onload = () => resolve((window as any).Razorpay);
-    s.onerror = reject;
-    document.head.appendChild(s);
-  });
-
-/* ─── Helper components ──────────────────────────────── */
-const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <p style={{
-    fontSize: "11px", fontWeight: 700, textTransform: "uppercase",
-    letterSpacing: "0.1em", color: "var(--text-muted)", marginBottom: "14px",
-  }}>{children}</p>
+const Step = ({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) => (
+  <section className="border-t border-line py-8 first:border-t-0 first:pt-0">
+    <div className="mb-4 flex items-baseline justify-between"><h2 className="text-xl">{title}</h2>{action}</div>
+    {children}
+  </section>
+);
+const Option = ({ name, checked, onChange, children }: { name: string; checked: boolean; onChange: () => void; children: ReactNode }) => (
+  <label className={`flex items-start gap-3 rounded-md border p-4 text-sm has-focus-visible:outline-2 has-focus-visible:outline-accent ${checked ? "border-accent bg-accent-soft/50" : "border-line hover:border-ink/40"}`}>
+    <input type="radio" name={name} checked={checked} onChange={onChange} className="mt-0.5 size-4 accent-accent" />
+    <span className="flex-1">{children}</span>
+  </label>
 );
 
-const GatewayCard = ({ selected, onClick, icon, title, subtitle }: {
-  selected: boolean; onClick: () => void; icon: string; title: string; subtitle: string;
-}) => (
-  <button onClick={onClick} style={{
-    display: "flex", alignItems: "center", gap: "14px",
-    padding: "14px 18px", borderRadius: "var(--radius-lg)",
-    border: `2px solid ${selected ? "var(--brand-500)" : "var(--border)"}`,
-    background: selected ? "var(--brand-50)" : "var(--surface)",
-    cursor: "pointer", width: "100%", textAlign: "left",
-    transition: "all var(--transition-base)",
-  }}>
-    <span style={{ fontSize: "24px" }}>{icon}</span>
-    <div>
-      <p style={{ fontWeight: 600, fontSize: "14px", color: "var(--text-primary)", marginBottom: "2px" }}>{title}</p>
-      <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>{subtitle}</p>
-    </div>
-    <span style={{
-      marginLeft: "auto", width: "18px", height: "18px", borderRadius: "50%",
-      border: `2px solid ${selected ? "var(--brand-500)" : "var(--border-strong)"}`,
-      background: selected ? "var(--brand-500)" : "transparent",
-      flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center",
-    }}>
-      {selected && <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#fff" }} />}
-    </span>
-  </button>
-);
-
-/* ═══════════════════════════════════════════════════════
-   CHECKOUT PAGE
-═══════════════════════════════════════════════════════ */
-const Checkout = () => {
-  const axiosAuth = useAxiosPrivate();
-  const navigate  = useNavigate();
-  const { refreshCart } = useCart();
-  const { toast } = useToast();
-
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
-  const [addresses, setAddresses] = useState<Address[]>([]);
-  const [selectedAddressId, setSelectedAddressId] = useState<string>("");
-  const [gateway, setGateway] = useState<Gateway>("stripe");
-  const [couponCode, setCouponCode] = useState("");
-  const [couponApplied, setCouponApplied] = useState<{ code: string; discount: number } | null>(null);
-  const [validatingCoupon, setValidatingCoupon] = useState(false);
-  const [breakdown, setBreakdown] = useState<Breakdown | null>(null);
+const CardForm = ({ onReady }: { onReady: (card: { stripe: Stripe; element: StripeCardElement } | null) => void }) => {
+  const box = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [paying, setPaying] = useState(false);
-  const [rzpRate, setRzpRate] = useState<{ currency: string; rate: number } | null>(null);
-
-  /* ── Stripe card element state ── */
-  const [stripeInstance, setStripeInstance] = useState<any>(null);
-  const [cardElement, setCardElement] = useState<any>(null);
-  const [stripeReady, setStripeReady] = useState(false);
-
-  /* ── Load cart + addresses ── */
   useEffect(() => {
-    (async () => {
-      try {
-        const [cartRes, addrRes] = await Promise.all([
-          axiosAuth.get("/cart"),
-          axiosAuth.get("/users/me/addresses"),
-        ]);
-        setCartItems(cartRes.data.items || []);
-        setAddresses(addrRes.data || []);
-        const def = addrRes.data?.find((a: Address) => a.isDefault);
-        if (def) setSelectedAddressId(def._id);
-
-        // Compute local breakdown while we don't have server totals yet
-        const subtotal = (cartRes.data.items || []).reduce(
-          (s: number, i: CartItem) => s + i.qty * i.productId.price, 0
-        );
-        const tax = Math.round(subtotal * 0.08 * 100) / 100;
-        const shipping = subtotal >= 75 ? 0 : 5.99;
-        setBreakdown({ subtotal, couponDiscount: 0, tax, shipping, totalAmount: subtotal + tax + shipping });
-      } catch {
-        toast("Failed to load checkout data", "error");
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
-
-  /* ── Mount Stripe card when gateway = stripe ──
-     The card's container is only on the page once loading is done. */
-  useEffect(() => {
-    if (loading || gateway !== "stripe") return;
-    let mounted = true;
-    let card: any;
-
-    (async () => {
-      try {
-        const StripeClass = await loadStripeJs();
-        if (!mounted) return;
-        const stripe = StripeClass(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "");
-        setStripeInstance(stripe);
-        const elements = stripe.elements();
-        card = elements.create("card", {
-          style: {
-            base: {
-              fontFamily: "'DM Sans', sans-serif",
-              fontSize: "15px",
-              color: "#111214",
-              "::placeholder": { color: "#9ca3af" },
-            },
-          },
-        });
-        card.mount("#stripe-card-element");
-        card.on("ready", () => mounted && setStripeReady(true));
-        setCardElement(card);
-      } catch {
-        toast("Failed to load Stripe. Please refresh.", "error");
-      }
-    })();
-
-    return () => {
-      mounted = false;
-      card?.destroy();
-      setCardElement(null);
-      setStripeReady(false);
-    };
-  }, [gateway, loading]);
-
-  /* ── Razorpay charges in its own currency, so fetch the rate to show the real price ── */
-  useEffect(() => {
-    if (gateway !== "razorpay" || rzpRate) return;
-    axiosAuth.get("/payments/razorpay/rate")
-      .then((res) => setRzpRate(res.data))
-      .catch(() => toast("Could not load the Razorpay price", "error"));
-  }, [gateway, rzpRate]);
-
-  /* ── Coupon validation ── */
-  const handleApplyCoupon = async () => {
-    if (!couponCode.trim()) return;
-    setValidatingCoupon(true);
-    try {
-      const res = await axiosAuth.get(
-        `/payments/validate-coupon?code=${couponCode.trim()}&cartTotal=${breakdown?.subtotal ?? 0}`
-      );
-      const { discount } = res.data;
-      setCouponApplied({ code: couponCode.trim().toUpperCase(), discount });
-      toast(`Coupon applied! -$${discount.toFixed(2)}`, "success");
-
-      // Recalc breakdown
-      if (breakdown) {
-        const discounted = breakdown.subtotal - discount;
-        const tax = Math.round(discounted * 0.08 * 100) / 100;
-        const shipping = discounted >= 75 ? 0 : 5.99;
-        setBreakdown({ ...breakdown, couponDiscount: discount, tax, shipping, totalAmount: discounted + tax + shipping });
-      }
-    } catch (err: any) {
-      toast(err.response?.data?.message || "Invalid coupon", "error");
-    } finally {
-      setValidatingCoupon(false);
-    }
-  };
-
-  /* ── Payment handlers ── */
-  const handleStripePayment = async () => {
-    if (!stripeInstance || !cardElement) return;
-    setPaying(true);
-    try {
-      // Create intent + pending order on backend
-      const { data } = await axiosAuth.post("/payments/stripe/create-intent", {
-        couponCode: couponApplied?.code || undefined,
-        shippingAddressId: selectedAddressId || undefined,
-      });
-
-      setBreakdown(data.breakdown);
-
-      // Confirm card payment
-      const { error, paymentIntent } = await stripeInstance.confirmCardPayment(
-        data.clientSecret,
-        { payment_method: { card: cardElement } }
-      );
-
-      if (error) {
-        toast(error.message || "Payment failed", "error");
-        return;
-      }
-
-      if (paymentIntent?.status === "succeeded") {
-        await refreshCart();
-        toast("Payment successful! Your order is confirmed.", "success");
-        navigate(`/orders`);
-      }
-    } catch (err: any) {
-      toast(err.response?.data?.message || "Payment failed. Please try again.", "error");
-    } finally {
-      setPaying(false);
-    }
-  };
-
-  const handleRazorpayPayment = async () => {
-    setPaying(true);
-    try {
-      const RazorpayClass = await loadRazorpayJs();
-
-      const { data } = await axiosAuth.post("/payments/razorpay/create-order", {
-        couponCode: couponApplied?.code || undefined,
-        shippingAddressId: selectedAddressId || undefined,
-      });
-
-      setBreakdown(data.breakdown);
-
-      const options = {
-        key:        data.keyId,
-        amount:     data.amount,
-        currency:   data.currency,
-        name:       "ShopCart Co.",
-        description:"Order Payment",
-        order_id:   data.rzpOrderId,
-        handler: async (response: any) => {
-          try {
-            await axiosAuth.post("/payments/razorpay/verify", {
-              razorpay_order_id:   response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature:  response.razorpay_signature,
-              orderId:             data.orderId,
-            });
-            await refreshCart();
-            toast("Payment successful! Your order is confirmed.", "success");
-            navigate("/orders");
-          } catch {
-            toast("Payment verification failed. Contact support.", "error");
-          }
-        },
-        prefill: { name: "", email: "", contact: "" },
-        theme: { color: "#162231" },
-        modal: {
-          ondismiss: () => {
-            setPaying(false);
-            toast("Payment cancelled", "info");
-          },
-        },
-      };
-
-      const rzp = new RazorpayClass(options);
-      rzp.open();
-    } catch (err: any) {
-      toast(err.response?.data?.message || "Could not initiate Razorpay payment", "error");
-      setPaying(false);
-    }
-  };
-
-  const handlePay = () => {
-    if (cartItems.length === 0) { toast("Your cart is empty", "warning"); return; }
-    if (gateway === "stripe") handleStripePayment();
-    else handleRazorpayPayment();
-  };
-
-  /* ─── Loading state ─── */
-  if (loading) return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 380px", gap: 32 }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-        <Skeleton height="220px" radius="var(--radius-xl)" />
-        <Skeleton height="160px" radius="var(--radius-xl)" />
-        <Skeleton height="180px" radius="var(--radius-xl)" />
-      </div>
-      <Skeleton height="400px" radius="var(--radius-xl)" />
+    let element: StripeCardElement | undefined;
+    let left = false;
+    getStripe()
+      .then((stripe) => {
+        if (left || !stripe || !box.current) return;
+        element = stripe.elements().create("card", { style: { base: { fontSize: "16px", color: "#1b1c1a", "::placeholder": { color: "#5f625c" } } } });
+        element.on("ready", () => setLoading(false));
+        element.on("change", (event) => { setError(event.error?.message ?? ""); onReady(event.complete ? { stripe, element: element! } : null); });
+        element.mount(box.current);
+      })
+      .catch(() => { setLoading(false); setError("The card form didn't load. Check your connection and reload the page."); });
+    return () => { left = true; element?.destroy(); onReady(null); };
+  }, [onReady]);
+  return (
+    <div className="pb-2">
+      <div ref={box} data-testid="card" className="min-h-12 rounded-md border border-ink/25 px-3 py-3.5" />
+      {loading && <p className="mt-2 text-sm text-muted">Loading the secure card form…</p>}
+      {error ? <p role="alert" className="mt-2 text-sm text-danger">{error}</p> : <p className="mt-2 text-sm text-muted">Test mode: use card 4242 4242 4242 4242, any future date and any CVC.</p>}
     </div>
   );
+};
 
-  const fmtCurrency = (n: number) => `$${n.toFixed(2)}`;
-  const fmtCharge = (usd: number) =>
-    gateway === "razorpay" && rzpRate
-      ? new Intl.NumberFormat("en-IN", { style: "currency", currency: rzpRate.currency }).format(usd * rzpRate.rate)
-      : fmtCurrency(usd);
-  const notReady = gateway === "stripe" ? !stripeReady : !rzpRate;
+const Checkout = () => {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { seesAdmin, isAdmin } = useAuth();
+  const { items, loading } = useCart();
+  const [coupon, setCoupon] = useState<string>();
+  const quote = useQuote(items, coupon);
+  const withoutCoupon = useQuote(items);
+  const addresses = useQuery({ queryKey: ["addresses"], queryFn: async () => (await api.get<Address[]>("/users/me/addresses")).data });
+
+  const [chosen, setChosen] = useState<string>();
+  const [adding, setAdding] = useState(false);
+  const [method, setMethod] = useState<Method>();
+  const [card, setCard] = useState<{ stripe: Stripe; element: StripeCardElement } | null>(null);
+  const [paying, setPaying] = useState(false);
+  const [error, setError] = useState("");
+
+  const saved = addresses.data ?? [];
+  const addressId = chosen ?? (saved.find((a) => a.isDefault) ?? saved[0])?._id;
+  const couponFailed = Boolean(coupon) && quote.isError;
+  const totals = couponFailed ? withoutCoupon.data : quote.data;
+
+  if (loading || addresses.isPending) return <><PageTitle title="Checkout" /><Skeleton className="h-96" /></>;
+  if (!items.length && !paying) return <Empty title="Your cart is empty" action={<ButtonLink to="/shop">Browse the shop</ButtonLink>} />;
+
+  const applyCoupon = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setCoupon(String(new FormData(event.currentTarget).get("coupon")).trim().toUpperCase() || undefined);
+  };
+
+  const finish = async (orderId: string) => {
+    await Promise.all(["cart", "orders", "products", "product"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+    navigate(`/orders/${orderId}?placed=1`, { replace: true });
+  };
+  const pay = async () => {
+    setError("");
+    setPaying(true);
+    const body = { shippingAddressId: addressId, couponCode: couponFailed ? undefined : coupon };
+    try {
+      if (method === "card" && card) {
+        const { data } = await api.post<{ clientSecret: string; orderId: string }>("/payments/stripe/create-intent", body);
+        const result = await card.stripe.confirmCardPayment(data.clientSecret, { payment_method: { card: card.element } });
+        if (result.error) setError(result.error.message ?? "The payment didn't go through.");
+        else return await finish(data.orderId);
+      } else if (method === "razorpay") {
+        const { data } = await api.post<RazorpayOrder>("/payments/razorpay/create-order", body);
+        const payment = await payWithRazorpay(data);
+        if (!payment) setError("You closed the payment window. Nothing was charged.");
+        else {
+          await api.post("/payments/razorpay/verify", { ...payment, orderId: data.orderId });
+          return await finish(data.orderId);
+        }
+      }
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setPaying(false);
+  };
+
+  const problem = seesAdmin && !isAdmin ? "The demo account can look but not buy."
+    : !addressId ? "Add a delivery address to continue."
+    : !method ? "Choose how to pay."
+    : method === "card" && !card ? "Enter your card details."
+    : !totals ? "" : null;
 
   return (
-    <div>
-      <h1 style={{ marginBottom: "6px" }}>Checkout</h1>
-      <p style={{ color: "var(--text-muted)", fontSize: "14px", marginBottom: "32px" }}>
-        {cartItems.length} item{cartItems.length !== 1 ? "s" : ""} in your cart
-      </p>
-
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 380px", gap: "32px", alignItems: "start" }}>
-
-        {/* ── LEFT: form panels ── */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-
-          {/* 1. Shipping address */}
-          <div className="card" style={{ padding: "24px" }}>
-            <SectionLabel>Shipping Address</SectionLabel>
-            {addresses.length === 0 ? (
-              <div style={{ padding: "24px", background: "var(--gray-50)", borderRadius: "var(--radius-lg)", textAlign: "center" }}>
-                <p style={{ color: "var(--text-muted)", marginBottom: 12, fontSize: 14 }}>No saved addresses.</p>
-                <button
-                  className="btn-outline"
-                  style={{ fontSize: 13 }}
-                  onClick={() => navigate("/profile")}
-                >Add address in Profile →</button>
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {addresses.map((a) => (
-                  <label key={a._id} style={{
-                    display: "flex", alignItems: "flex-start", gap: 12,
-                    padding: "14px 16px", borderRadius: "var(--radius-lg)",
-                    border: `2px solid ${selectedAddressId === a._id ? "var(--brand-500)" : "var(--border)"}`,
-                    background: selectedAddressId === a._id ? "var(--brand-50)" : "var(--surface)",
-                    cursor: "pointer", transition: "all var(--transition-base)",
-                  }}>
-                    <input
-                      type="radio" name="address" value={a._id}
-                      checked={selectedAddressId === a._id}
-                      onChange={() => setSelectedAddressId(a._id)}
-                      style={{ marginTop: 3 }}
-                    />
-                    <div>
-                      <p style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>{a.label}</p>
-                      <p style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-                        {a.street}, {a.city}, {a.state} {a.zip}, {a.country}
-                      </p>
-                    </div>
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* 2. Coupon */}
-          <div className="card" style={{ padding: "24px" }}>
-            <SectionLabel>Discount Code</SectionLabel>
-            {couponApplied ? (
-              <div style={{
-                display: "flex", alignItems: "center", gap: 12,
-                padding: "12px 16px", background: "var(--success-light)",
-                border: "1.5px solid var(--success)", borderRadius: "var(--radius-md)",
-              }}>
-                <span style={{ color: "var(--success)", fontWeight: 700 }}>✓</span>
-                <span style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>{couponApplied.code}</span>
-                <span style={{ color: "var(--success)", fontWeight: 700 }}>-{fmtCurrency(couponApplied.discount)}</span>
-                <button
-                  onClick={() => {
-                    setCouponApplied(null);
-                    setCouponCode("");
-                    // reset breakdown
-                    const subtotal = cartItems.reduce((s, i) => s + i.qty * i.productId.price, 0);
-                    const tax = Math.round(subtotal * 0.08 * 100) / 100;
-                    const shipping = subtotal >= 75 ? 0 : 5.99;
-                    setBreakdown({ subtotal, couponDiscount: 0, tax, shipping, totalAmount: subtotal + tax + shipping });
-                  }}
-                  style={{ background: "none", border: "none", cursor: "pointer", color: "var(--error)", fontWeight: 700 }}>✕</button>
-              </div>
-            ) : (
-              <div style={{ display: "flex", gap: 10 }}>
-                <input
-                  value={couponCode}
-                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                  onKeyDown={(e) => e.key === "Enter" && handleApplyCoupon()}
-                  placeholder="Enter coupon code"
-                  style={{
-                    flex: 1, padding: "10px 14px",
-                    border: "1.5px solid var(--border-strong)", borderRadius: "var(--radius-md)",
-                    fontFamily: "var(--font-body)", fontSize: 14, outline: "none",
-                    textTransform: "uppercase", letterSpacing: "0.05em",
-                  }}
-                />
-                <button
-                  onClick={handleApplyCoupon}
-                  disabled={validatingCoupon || !couponCode.trim()}
-                  className="btn-outline"
-                  style={{ whiteSpace: "nowrap", opacity: !couponCode.trim() ? 0.5 : 1 }}
-                >
-                  {validatingCoupon ? "Checking…" : "Apply"}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* 3. Payment method */}
-          <div className="card" style={{ padding: "24px" }}>
-            <SectionLabel>Payment Method</SectionLabel>
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "20px" }}>
-              <GatewayCard
-                selected={gateway === "stripe"}
-                onClick={() => setGateway("stripe")}
-                icon="💳"
-                title="Credit / Debit Card"
-                subtitle="Powered by Stripe — Visa, Mastercard, Amex"
-              />
-              <GatewayCard
-                selected={gateway === "razorpay"}
-                onClick={() => setGateway("razorpay")}
-                icon="🟦"
-                title="UPI, Net Banking, Wallets"
-                subtitle="Powered by Razorpay — all Indian payment methods"
-              />
-            </div>
-
-            {/* Stripe card element */}
-            <div style={{ display: gateway === "stripe" ? "block" : "none" }}>
-              <div
-                id="stripe-card-element"
-                style={{
-                  padding: "12px 14px",
-                  border: "1.5px solid var(--border-strong)",
-                  borderRadius: "var(--radius-md)",
-                  background: "var(--surface)",
-                  minHeight: "44px",
-                }}
-              />
-              {!stripeReady && gateway === "stripe" && (
-                <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>Loading secure payment form…</p>
+    <>
+      <PageTitle title="Checkout" />
+      <div className="grid gap-10 lg:grid-cols-[1fr_22rem] lg:gap-14">
+        <div>
+          <Step title="Delivery address" action={saved.length > 0 && !adding && <button onClick={() => setAdding(true)} className="text-sm font-medium underline">Add another</button>}>
+            {adding || !saved.length
+              ? <AddressForm onSaved={(all) => { setChosen(all.at(-1)?._id); setAdding(false); }} onCancel={saved.length ? () => setAdding(false) : undefined} />
+              : (
+                <div className="space-y-3" role="radiogroup" aria-label="Delivery address">
+                  {saved.map((a) => (
+                    <Option key={a._id} name="address" checked={a._id === addressId} onChange={() => setChosen(a._id)}>
+                      <span className="font-medium">{a.label}</span><br /><span className="text-muted">{a.street}, {a.city}, {a.state} {a.zip}, {a.country}</span>
+                    </Option>
+                  ))}
+                </div>
               )}
-            </div>
+          </Step>
 
-            {gateway === "razorpay" && (
-              <div style={{
-                padding: "14px 16px",
-                background: "var(--brand-50)",
-                borderRadius: "var(--radius-md)",
-                fontSize: 13, color: "var(--text-secondary)",
-              }}>
-                🔒 You'll complete your payment in Razorpay's secure checkout.
-                {rzpRate && rzpRate.currency !== "USD" && breakdown && (
-                  <p style={{ marginTop: 8, fontWeight: 600, color: "var(--text-primary)" }}>
-                    You'll be charged {fmtCharge(breakdown.totalAmount)} (1 USD = {rzpRate.rate} {rzpRate.currency}).
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+          <Step title="Payment">
+            <div className="space-y-3" role="radiogroup" aria-label="Payment method">
+              <Option name="method" checked={method === "card"} onChange={() => setMethod("card")}>
+                <span className="font-medium">Card</span><br /><span className="text-muted">Visa, Mastercard or Amex, through Stripe</span>
+              </Option>
+              {method === "card" && <CardForm onReady={setCard} />}
+              <Option name="method" checked={method === "razorpay"} onChange={() => { setMethod("razorpay"); void loadRazorpay().catch(() => setError("Razorpay didn't load. Check your connection and try again.")); }}>
+                <span className="font-medium">UPI, net banking or wallet</span><br />
+                <span className="text-muted">Through Razorpay{quote.data && quote.data.razorpay.currency !== "USD" && <>. You'll be charged {charge(totals?.razorpay.amount ?? 0, quote.data.razorpay.currency)} at {quote.data.razorpay.rate} per US dollar</>}</span>
+              </Option>
+            </div>
+          </Step>
         </div>
 
-        {/* ── RIGHT: order summary ── */}
-        <div style={{ position: "sticky", top: "calc(var(--navbar-height) + 24px)" }}>
-          <div className="card" style={{ padding: "24px" }}>
-            <SectionLabel>Order Summary</SectionLabel>
-
-            {/* Items */}
-            <div style={{ marginBottom: 20 }}>
-              {cartItems.map((item, i) => (
-                <div key={i} style={{
-                  display: "flex", gap: 12, alignItems: "center",
-                  padding: "10px 0",
-                  borderBottom: i < cartItems.length - 1 ? "1px solid var(--border)" : "none",
-                }}>
-                  <div style={{
-                    width: 44, height: 44, borderRadius: "var(--radius-sm)",
-                    background: "var(--gray-100)", overflow: "hidden", flexShrink: 0,
-                  }}>
-                    {item.productId.images?.[0] && (
-                      <img src={item.productId.images[0]} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    )}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)", lineHeight: 1.4,
-                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {item.productId.name}
-                    </p>
-                    <p style={{ fontSize: 12, color: "var(--text-muted)" }}>×{item.qty}</p>
-                  </div>
-                  <span style={{ fontSize: 13, fontWeight: 600, flexShrink: 0 }}>
-                    {fmtCurrency(item.qty * item.productId.price)}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            {/* Price breakdown */}
-            {breakdown && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
-                {[
-                  { label: "Subtotal", value: breakdown.subtotal },
-                  { label: "Discount", value: -breakdown.couponDiscount, hide: !breakdown.couponDiscount, accent: "var(--success)" },
-                  { label: "Tax (8%)", value: breakdown.tax },
-                  { label: breakdown.shipping === 0 ? "Shipping (free!)" : "Shipping", value: breakdown.shipping, accent: breakdown.shipping === 0 ? "var(--success)" : undefined },
-                ].filter((r) => !r.hide).map((row) => (
-                  <div key={row.label} style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
-                    <span style={{ color: "var(--text-secondary)" }}>{row.label}</span>
-                    <span style={{ fontWeight: 500, color: row.accent || "var(--text-primary)" }}>
-                      {row.value === 0 && row.label.includes("free") ? "FREE" : fmtCurrency(Math.abs(row.value))}
-                    </span>
-                  </div>
-                ))}
-                <div style={{ borderTop: "1.5px solid var(--border)", paddingTop: 12, display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ fontWeight: 700, fontSize: 15 }}>Total</span>
-                  <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "1.25rem", color: "var(--brand-800)" }}>
-                    {fmtCurrency(breakdown.totalAmount)}
-                  </span>
-                </div>
-                {breakdown.shipping === 0 && breakdown.subtotal < 75 && (
-                  <p style={{ fontSize: 11, color: "var(--success)", textAlign: "center" }}>
-                    🎉 Free shipping on orders over $75!
-                  </p>
-                )}
-              </div>
-            )}
-
-            <button
-              onClick={handlePay}
-              disabled={paying || notReady}
-              className="btn-brand"
-              style={{
-                width: "100%", padding: "14px",
-                fontSize: 15, fontWeight: 700,
-                opacity: paying || notReady ? 0.7 : 1,
-              }}
-            >
-              {paying ? (
-                <span style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "center" }}>
-                  <span style={{ width: 16, height: 16, border: "2px solid rgba(255,255,255,0.4)", borderTopColor: "#fff", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />
-                  Processing…
-                </span>
-              ) : (
-                `Pay ${breakdown ? fmtCharge(breakdown.totalAmount) : ""} via ${gateway === "stripe" ? "Stripe" : "Razorpay"}`
-              )}
-            </button>
-
-            <p style={{ fontSize: 11, color: "var(--text-muted)", textAlign: "center", marginTop: 12 }}>
-              🔒 Your payment is encrypted and secure.
-            </p>
-          </div>
-        </div>
+        <aside className="self-start rounded-lg bg-paper p-6 lg:sticky lg:top-24">
+          <h2 className="mb-5 text-lg">Your order</h2>
+          <ul className="mb-5 space-y-4">
+            {items.map(({ product, qty }) => (
+              <li key={product._id} className="flex items-center gap-3 text-sm">
+                <Photo src={product.images[0]} alt="" width={120} className="h-14 w-11 shrink-0 rounded" />
+                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{product.name}</span><span className="text-muted">Quantity {qty}</span></span>
+                <span className="tabular-nums">{money(product.price * qty)}</span>
+              </li>
+            ))}
+          </ul>
+          <form onSubmit={applyCoupon} className="mb-5 flex gap-2">
+            <input name="coupon" aria-label="Coupon code" placeholder="Coupon code" className="h-10 min-w-0 flex-1 rounded-md border border-ink/25 bg-white px-3 text-sm uppercase placeholder:normal-case" />
+            <Button type="submit" variant="outline" size="sm" className="h-10" loading={Boolean(coupon) && quote.isFetching}>Apply</Button>
+          </form>
+          {couponFailed && <p role="alert" className="-mt-3 mb-5 text-sm text-danger">{errorMessage(quote.error)}</p>}
+          {totals ? <OrderSummary breakdown={totals.breakdown} couponCode={totals.couponCode} /> : quote.isError ? <FormError>{errorMessage(quote.error)}</FormError> : <Skeleton className="h-32" />}
+          <Button size="lg" className="mt-6 w-full" disabled={problem !== null} loading={paying} onClick={() => void pay()}>
+            {!totals ? "Pay" : `Pay ${method === "razorpay" ? charge(totals.razorpay.amount, totals.razorpay.currency) : money(totals.breakdown.totalAmount)}`}
+          </Button>
+          {problem && <p className="mt-3 text-center text-sm text-muted">{problem}</p>}
+          <div className="mt-4"><FormError>{error}</FormError></div>
+        </aside>
       </div>
-    </div>
+    </>
   );
 };
 

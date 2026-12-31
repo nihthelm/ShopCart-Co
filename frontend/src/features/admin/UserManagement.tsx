@@ -1,110 +1,47 @@
-import { useEffect, useState } from "react";
-import { getAllUsers, disableUser, enableUser } from "../../api/admin.api";
-import Loader from "../../components/common/Loader";
-import ErrorBox from "../../components/common/ErrorBox";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Badge, Confirm, Failed, PageTitle, Pagination, Skeleton } from "../../components/common/ui";
+import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
+import { api, errorMessage } from "../../lib/api";
+import { date } from "../../lib/format";
+import type { Account, AccountPage } from "../../lib/types";
+import Table from "./Table";
 
 const UserManagement = () => {
-  const [users, setUsers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [togglingId, setTogglingId] = useState<string | null>(null);
-
-  const fetchUsers = async () => {
-    try {
-      setLoading(true);
-      const data = await getAllUsers();
-      setUsers(data);
-    } catch {
-      setError("Failed to load users");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const toggleUser = async (user: any) => {
-    setTogglingId(user._id);
-    try {
-      user.active ? await disableUser(user._id) : await enableUser(user._id);
-      await fetchUsers();
-    } finally {
-      setTogglingId(null);
-    }
-  };
-
-  useEffect(() => { fetchUsers(); }, []);
-
-  if (loading) return <Loader />;
-
+  const { user, isAdmin } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [filter, setFilter] = useState({ search: "", page: 1 });
+  const [disabling, setDisabling] = useState<Account | null>(null);
+  const users = useQuery({ queryKey: ["admin", "users", filter], queryFn: async () => (await api.get<AccountPage>("/admin/users", { params: { ...filter, limit: 20 } })).data, placeholderData: (p) => p });
+  const toggle = useMutation({
+    mutationFn: (a: Account) => api.patch(`/admin/users/${a._id}/${a.active ? "disable" : "enable"}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "users"] }),
+    onError: (e) => toast(errorMessage(e), "error"),
+    onSettled: () => setDisabling(null),
+  });
   return (
-    <main>
-      <div style={{ marginBottom: "32px" }}>
-        <p style={{ fontSize: "12px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--accent)", marginBottom: "6px" }}>Admin Panel</p>
-        <h1 style={{ marginBottom: "4px" }}>Users</h1>
-        <p style={{ color: "var(--text-muted)", fontSize: "14px" }}>{users.length} registered account{users.length !== 1 ? "s" : ""}</p>
-      </div>
-
-      <ErrorBox message={error} />
-
-      <div style={{
-        background: "var(--surface)",
-        borderRadius: "var(--radius-lg)",
-        boxShadow: "var(--shadow-card)",
-        overflow: "hidden",
-      }}>
-        <table>
-          <thead>
-            <tr>
-              <th>User</th>
-              <th>Status</th>
-              <th>Roles</th>
-              <th style={{ textAlign: "right" }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u._id} style={{ opacity: togglingId === u._id ? 0.5 : 1, transition: "opacity var(--transition-base)" }}>
-                <td>
-                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                    <div style={{
-                      width: "36px", height: "36px",
-                      borderRadius: "50%",
-                      background: "var(--brand-100)",
-                      color: "var(--brand-500)",
-                      display: "flex", alignItems: "center", justifyContent: "center",
-                      fontWeight: 700, fontSize: "14px", flexShrink: 0,
-                    }}>
-                      {u.username?.[0]?.toUpperCase() ?? "?"}
-                    </div>
-                    <span style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "14px" }}>{u.username}</span>
-                  </div>
-                </td>
-                <td>
-                  <span className={`badge ${u.active ? "badge-success" : "badge-error"}`}>
-                    {u.active ? "● Active" : "○ Disabled"}
-                  </span>
-                </td>
-                <td>
-                  <span style={{ fontSize: "13px", color: "var(--text-muted)" }}>
-                    {u.roles?.includes(5150) ? "Admin" : "Customer"}
-                  </span>
-                </td>
-                <td>
-                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                    <button
-                      onClick={() => toggleUser(u)}
-                      disabled={togglingId === u._id}
-                      className={u.active ? "btn-danger btn-sm" : "btn-sm"}
-                      style={{ fontSize: "12px" }}>
-                      {togglingId === u._id ? "…" : u.active ? "Disable" : "Enable"}
-                    </button>
-                  </div>
-                </td>
+    <>
+      <PageTitle title="Users">{isAdmin && <input type="search" aria-label="Search users" placeholder="Search name or email" value={filter.search} onChange={(e) => setFilter({ search: e.target.value, page: 1 })} className="h-10 rounded-md border border-ink/25 bg-white px-3 text-sm" />}</PageTitle>
+      {users.isPending ? <Skeleton className="h-96" /> : users.isError ? <Failed message={errorMessage(users.error)} retry={() => void users.refetch()} /> : !users.data.users.length ? <p className="text-muted">No users match.</p> : (
+        <>
+          <Table label="Users" head={["User", "Email", "Joined", "Status", ""]}>
+            {users.data.users.map((a) => (
+              <tr key={a._id}>
+                <td><span className="font-medium">{a.username}</span> {a.roles?.Admin && <Badge>Admin</Badge>}</td>
+                <td className="text-muted">{a.email || "None"}</td>
+                <td className="text-muted">{date(a.createdAt)}</td>
+                <td><Badge tone={a.active ? "good" : "bad"}>{a.active ? "Active" : "Disabled"}</Badge></td>
+                <td className="text-right">{isAdmin && a.username !== user?.username && <button disabled={toggle.isPending} onClick={() => (a.active ? setDisabling(a) : toggle.mutate(a))} className={`p-1 underline ${a.active ? "text-danger" : ""}`}>{a.active ? "Disable" : "Enable"}</button>}</td>
               </tr>
             ))}
-          </tbody>
-        </table>
-      </div>
-    </main>
+          </Table>
+          <Pagination page={filter.page} totalPages={users.data.totalPages} onChange={(page) => setFilter({ ...filter, page })} />
+        </>
+      )}
+      {disabling && <Confirm title={`Disable ${disabling.username}?`} action="Disable" loading={toggle.isPending} onConfirm={() => toggle.mutate(disabling)} onClose={() => setDisabling(null)}>They're signed out everywhere and can't sign in until you enable them again.</Confirm>}
+    </>
   );
 };
 
