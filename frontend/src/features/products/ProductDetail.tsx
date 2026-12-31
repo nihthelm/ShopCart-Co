@@ -65,7 +65,8 @@ const ProductDetail = () => {
   if (isPending) return <><WakingUp /><div className="grid gap-10 md:grid-cols-2"><Skeleton className="aspect-4/5" /><div className="space-y-4"><Skeleton className="h-10 w-3/4" /><Skeleton className="h-6 w-1/4" /><Skeleton className="h-32" /></div></div></>;
   if (error) return <Failed message={errorMessage(error)} retry={() => void refetch()} />;
 
-  const left = Math.max(0, product.stock - quantityOf(id));
+  const inCart = quantityOf(id);
+  const left = Math.max(0, product.stock - inCart);
   const reviews = [...(product.reviews ?? [])].reverse();
   return (
     <>
@@ -105,6 +106,7 @@ const ProductDetail = () => {
               {!toggle.isPending && <Heart className={`size-4 ${saved ? "fill-ink" : ""}`} />}
             </Button>
           </div>
+          {inCart > 0 && <p className="mt-3 text-sm"><span aria-live="polite">{inCart} in your cart.</span> <Link to="/cart" className="underline">View cart</Link></p>}
           <p className="mt-6 border-t border-line pt-6 text-sm text-muted">Free shipping on orders of $75 or more, otherwise $5.99.</p>
         </div>
       </div>
