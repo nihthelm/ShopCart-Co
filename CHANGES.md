@@ -1,6 +1,6 @@
 # Changes
 
-Newest first. Each entry says what changed, why, which files, and how it was tested.
+Newest first.
 
 ## Stripe card form (2026-12-31)
 
@@ -8,7 +8,7 @@ Newest first. Each entry says what changed, why, which files, and how it was tes
 - Files: `Checkout.tsx`.
 - Tested in Chrome: first visit, second visit, and switching between payment methods.
 
-## Phase 1: Urgent fixes (2026-12-31)
+## Phase 1: Stability and payments (2026-12-31)
 
 **Stability**
 - The server answers bad input with a 400 and keeps running. Errors in async route handlers now reach the error handler.
@@ -17,7 +17,7 @@ Newest first. Each entry says what changed, why, which files, and how it was tes
 - Tested: `tests/server-stability.test.mjs` runs the real server as a separate process.
 
 **Payments**
-- Orders are created only by the payment routes. The older direct route is gone.
+- Orders are created only by the payment routes.
 - A payment confirmation must match its own order and customer.
 - The browser and the webhook share one completion step, so stock, coupon use and the cart change once, whichever arrives first.
 - Webhook signatures are checked against the exact bytes received. Webhooks are refused until `RAZORPAY_WEBHOOK_SECRET` is set.
