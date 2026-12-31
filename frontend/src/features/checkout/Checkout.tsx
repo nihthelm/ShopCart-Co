@@ -126,10 +126,12 @@ const Checkout = () => {
     })();
   }, []);
 
-  /* ── Mount Stripe card when gateway = stripe ── */
+  /* ── Mount Stripe card when gateway = stripe ──
+     The card's container is only on the page once loading is done. */
   useEffect(() => {
-    if (gateway !== "stripe") return;
+    if (loading || gateway !== "stripe") return;
     let mounted = true;
+    let card: any;
 
     (async () => {
       try {
@@ -138,7 +140,7 @@ const Checkout = () => {
         const stripe = StripeClass(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "");
         setStripeInstance(stripe);
         const elements = stripe.elements();
-        const card = elements.create("card", {
+        card = elements.create("card", {
           style: {
             base: {
               fontFamily: "'DM Sans', sans-serif",
@@ -156,8 +158,13 @@ const Checkout = () => {
       }
     })();
 
-    return () => { mounted = false; };
-  }, [gateway]);
+    return () => {
+      mounted = false;
+      card?.destroy();
+      setCardElement(null);
+      setStripeReady(false);
+    };
+  }, [gateway, loading]);
 
   /* ── Razorpay charges in its own currency, so fetch the rate to show the real price ── */
   useEffect(() => {
