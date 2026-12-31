@@ -30,7 +30,6 @@ const productSchema = new Schema(
   { timestamps: true },
 );
 
-productSchema.index({ name: "text", description: "text" });
 productSchema.index({ category: 1, isDeleted: 1 });
 productSchema.index({ price: 1, isDeleted: 1 });
 productSchema.index({ stock: 1 });

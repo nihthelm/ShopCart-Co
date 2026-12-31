@@ -34,6 +34,22 @@ export const addToCart = route({ body: item }, async ({ user, body, res }) => {
   return cart;
 });
 
+/** Adds what a guest picked before signing in. Anything unavailable is left out, and quantities stop at what's in stock. */
+export const mergeCart = route({ body: z.object({ items: z.array(item).max(100) }) }, async ({ user, body }) => {
+  const products = await Product.find({ _id: { $in: body.items.map((i) => i.productId) }, isDeleted: false, stock: { $gt: 0 } }).select("stock");
+  const stock = new Map(products.map((p) => [p.id as string, p.stock]));
+  const cart = (await Cart.findOne({ user: user.username })) ?? new Cart({ user: user.username, items: [] });
+  for (const { productId, qty } of body.items) {
+    const available = stock.get(productId);
+    if (!available) continue;
+    const existing = cart.items.find((i) => i.productId.toString() === productId);
+    // The larger of the two, so signing in twice doesn't double the cart
+    if (existing) existing.qty = Math.min(Math.max(existing.qty, qty), available);
+    else cart.items.push({ productId, qty: Math.min(qty, available) });
+  }
+  return cart.save();
+});
+
 export const updateCartItem = route({ body: item }, async ({ user, body }) => {
   checkStock(body.qty, await availableStock(body.productId));
   const cart = await Cart.findOneAndUpdate(

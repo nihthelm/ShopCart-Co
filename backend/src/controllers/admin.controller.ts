@@ -4,10 +4,24 @@ import { Product } from "../models/Product.js";
 import { User } from "../models/User.js";
 import { endAllSessions } from "../services/sessions.js";
 import { AppError } from "../utils/apiError.js";
-import { idParams, route } from "../utils/route.js";
+import { isDemo } from "../middleware/verifyJWT.js";
+import { maskUser } from "../utils/mask.js";
+import { escapeRegex, idParams, paging, route } from "../utils/route.js";
 
-export const getAllUsers = route({}, () =>
-  User.find().select("username email fullName roles active createdAt").sort({ createdAt: -1 }));
+export const getAllUsers = route(
+  { query: paging.extend({ search: z.string().trim().max(100).default("") }) },
+  async ({ query: { page, limit, search }, user }) => {
+    const match = { $regex: escapeRegex(search), $options: "i" };
+    // The demo can't search, since matches would reveal who exists
+    const filter = search && !isDemo(user) ? { $or: [{ username: match }, { email: match }] } : {};
+    const [users, total] = await Promise.all([
+      User.find(filter).select("username email fullName roles active createdAt")
+        .sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+      User.countDocuments(filter),
+    ]);
+    return { users: isDemo(user) ? users.map(maskUser) : users, total, page, totalPages: Math.ceil(total / limit) };
+  },
+);
 
 export const disableUser = route({ params: idParams }, async ({ params, user }) => {
   const account = await User.findOneAndUpdate({ _id: params.id, username: { $ne: user.username } }, { $set: { active: false } });
