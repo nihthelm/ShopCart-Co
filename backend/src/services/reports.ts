@@ -44,7 +44,8 @@ const migrate = (to: pg.Pool) =>
 const database = () => {
   if (!env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
   if (!pool) {
-    pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 3, connectionTimeoutMillis: 10_000, statement_timeout: 15_000 });
+    // query_timeout as well, because connection poolers can ignore statement_timeout
+    pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 3, connectionTimeoutMillis: 10_000, statement_timeout: 15_000, query_timeout: 20_000 });
     // Without this, a dropped idle connection would stop the server
     pool.on("error", (err) => logger.warn({ err }, "PostgreSQL connection lost"));
   }
