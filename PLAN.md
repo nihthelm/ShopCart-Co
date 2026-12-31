@@ -14,9 +14,6 @@ Phase 5  Docker, CI and release ░░░░░░░░░░░░░░░░
 
 A task is ticked only when its test or check has passed. Code that is written but untested counts as not done. What changed and why is in [CHANGES.md](CHANGES.md).
 
-**Now:** Phase 1 is ready for review. Next: Phase 2, starting with the TypeScript conversion.
-**Blocked:** nothing
-
 ## Phase 1: Urgent fixes
 
 - [x] Repair the backend lockfile so `npm ci` works
