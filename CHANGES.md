@@ -2,6 +2,12 @@
 
 Newest first. Each entry says what changed, why, which files, and how it was tested.
 
+## Stripe card form (2026-12-31)
+
+- The card form now loads every time checkout is opened, not only on the first visit.
+- Files: `Checkout.tsx`.
+- Tested in Chrome: first visit, second visit, and switching between payment methods.
+
 ## Phase 1: Urgent fixes (2026-12-31)
 
 **Stability**
