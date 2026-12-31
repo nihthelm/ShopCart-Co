@@ -1,7 +1,7 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 
-const pages = [["/admin", "Dashboard"], ["/admin/products", "Products"], ["/admin/orders", "Orders"], ["/admin/coupons", "Coupons"], ["/admin/users", "Users"]] as const;
+const pages = [["/admin", "Dashboard"], ["/admin/reports", "Reports"], ["/admin/products", "Products"], ["/admin/orders", "Orders"], ["/admin/coupons", "Coupons"], ["/admin/users", "Users"]] as const;
 
 const AdminLayout = () => {
   const { isAdmin } = useAuth();

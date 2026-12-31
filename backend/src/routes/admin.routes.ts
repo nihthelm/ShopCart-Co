@@ -14,6 +14,7 @@ adminRoutes.patch("/users/:id/disable", admin.disableUser);
 adminRoutes.patch("/users/:id/enable", admin.enableUser);
 adminRoutes.get("/stats", admin.getAdminStats);
 adminRoutes.get("/analytics", admin.getAnalytics);
+adminRoutes.get("/reports", admin.getReports);
 
 adminRoutes.get("/orders", getAllOrders);
 adminRoutes.patch("/orders/:id/status", updateOrderStatus);

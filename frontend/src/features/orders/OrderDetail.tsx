@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, LoaderCircle } from "lucide-react";
+import { CircleCheck, Download, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import OrderSummary from "../../components/common/OrderSummary";
@@ -31,6 +31,13 @@ const OrderDetail = () => {
     onSettled: () => setCancelling(false),
   });
 
+  const invoice = useMutation({
+    mutationFn: async () => (await api.get<{ url: string }>(`/orders/${id}/invoice`)).data.url,
+    // The link is made for this click and stops working after five minutes
+    onSuccess: (url) => window.location.assign(url),
+    onError: (e) => toast(errorMessage(e), "error"),
+  });
+
   if (isPending) return <Skeleton className="h-96" />;
   if (error) return <Failed message={errorMessage(error)} retry={() => void refetch()} />;
 
@@ -60,6 +67,7 @@ const OrderDetail = () => {
           {order.chargeCurrency && order.chargeCurrency !== "USD" && order.chargeAmount && <p className="text-muted">Charged as {charge(order.chargeAmount, order.chargeCurrency)} at {order.exchangeRate} per US dollar.</p>}
           <div className="border-t border-line pt-5"><p className="font-medium">Placed</p><p className="mt-1 text-muted">{date(order.createdAt)}, {order.paymentMethod === "razorpay" ? "paid through Razorpay" : "paid by card"}</p></div>
           {address && <div><p className="font-medium">Delivering to</p><p className="mt-1 text-muted">{address.street}<br />{address.city}, {address.state} {address.zip}<br />{address.country}</p></div>}
+          {order.invoiceKey && <Button variant="outline" className="w-full" loading={invoice.isPending} onClick={() => invoice.mutate()}><Download className="size-4" aria-hidden />Download invoice</Button>}
           {(order.status === "pending" || order.status === "processing") && order.paymentStatus !== "refunding" && <Button variant="danger" className="w-full" onClick={() => setCancelling(true)}>Cancel order</Button>}
         </aside>
       </div>

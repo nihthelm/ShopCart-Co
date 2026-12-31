@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Failed, PageTitle, Skeleton } from "../../components/common/ui";
 import { api, errorMessage } from "../../lib/api";
 import { money, plural, titleCase } from "../../lib/format";
 import type { Analytics, Stats } from "../../lib/types";
+import { Figure, Panel } from "./panels";
 import Table from "./Table";
 
 const RANGES = [7, 30, 90];
@@ -19,13 +20,6 @@ const everyDay = (rows: Analytics["dailyRevenue"], days: number) => {
     return { day, revenue: known.get(day)?.revenue ?? 0, orders: known.get(day)?.orders ?? 0 };
   });
 };
-
-const Panel = ({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) => (
-  <section className={`rounded-lg border border-line p-5 sm:p-6 ${className}`}><h2 className="mb-5 text-lg">{title}</h2>{children}</section>
-);
-const Figure = ({ label, value }: { label: string; value: string }) => (
-  <div className="border-l-2 border-line pl-4"><p className="text-sm text-muted">{label}</p><p className="mt-1 font-display text-2xl font-semibold sm:text-3xl">{value}</p></div>
-);
 
 /** Bars with every value written beside them, so nothing depends on colour or hovering. */
 const Bars = ({ rows, format }: { rows: { key: string; label: string; value: number; note?: string }[]; format: (value: number) => string }) => {

@@ -2,6 +2,28 @@
 
 Newest first.
 
+## Phase 4: Reports and invoices (in progress)
+
+**After an order is paid**
+- The order and its follow-up jobs are saved in one MongoDB transaction. A worker then copies the order to PostgreSQL, makes its invoice and emails a confirmation, so checkout never waits for any of them.
+- Failed jobs are tried again with growing pauses. Each one can safely run twice, and two servers can share the queue.
+- PostgreSQL, S3 and email are each optional. Jobs for a service that isn't set up wait until it is.
+
+**Reports**
+- A new Reports page in the admin area shows revenue and growth by month, new and repeat customers, and coupon results. The figures come from SQL, and refunded orders are left out.
+- PostgreSQL holds no names, emails or addresses, only a hash for each customer.
+- `npm run reports:backfill` copies orders placed before this existed.
+
+**Invoices**
+- Paid orders get a PDF invoice in a private S3 bucket. Customers download it from the order page through a link that lasts five minutes.
+
+**Other**
+- Email can be sent over HTTPS through Brevo, because some hosts block the ports SMTP uses. SMTP still works where it is allowed.
+- The seed script uploads every photo before it changes the database.
+- `/health` shows how many proxies a request came through.
+
+Tested: 113 API tests, including a real PostgreSQL server and a stand-in for S3, plus a run in Chrome on the built app. Still to check: a real S3 bucket and a real email.
+
 ## Phase 3: Frontend rebuild (2026-12-31)
 
 **Shopping**

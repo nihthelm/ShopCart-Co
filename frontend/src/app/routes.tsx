@@ -22,6 +22,7 @@ const Register = lazy(() => import("../auth/Register"));
 const ForgotPassword = lazy(() => import("../auth/ForgotPassword"));
 const ResetPassword = lazy(() => import("../auth/ResetPassword"));
 const AdminDashboard = lazy(() => import("../features/admin/AdminDashboard"));
+const AdminReports = lazy(() => import("../features/admin/AdminReports"));
 const AdminProducts = lazy(() => import("../features/admin/AdminProducts"));
 const AdminOrders = lazy(() => import("../features/admin/AdminOrders"));
 const AdminCoupons = lazy(() => import("../features/admin/AdminCoupons"));
@@ -50,6 +51,7 @@ const AppRoutes = () => (
           <Route path="admin" element={<RequireAdmin />}>
             <Route element={<AdminLayout />}>
               <Route index element={<AdminDashboard />} />
+              <Route path="reports" element={<AdminReports />} />
               <Route path="products" element={<AdminProducts />} />
               <Route path="orders" element={<AdminOrders />} />
               <Route path="coupons" element={<AdminCoupons />} />

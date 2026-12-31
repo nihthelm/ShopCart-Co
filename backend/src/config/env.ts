@@ -31,6 +31,21 @@ const schema = z.object({
   SMTP_PORT: z.preprocess((v) => v || undefined, z.coerce.number().int().default(587)),
   SMTP_USER: optional,
   SMTP_PASS: optional,
+
+  /** Sends email over HTTPS instead of SMTP. EMAIL_FROM must be a sender confirmed with Brevo. */
+  BREVO_API_KEY: optional,
+  EMAIL_FROM: optional,
+
+  /** PostgreSQL for the sales reports. The shop runs without it. */
+  DATABASE_URL: optional,
+
+  /** Private S3 bucket for invoices. The shop runs without it. */
+  S3_BUCKET: optional,
+  AWS_REGION: z.preprocess((v) => v || undefined, z.string().default("us-east-1")),
+  AWS_ACCESS_KEY_ID: optional,
+  AWS_SECRET_ACCESS_KEY: optional,
+  /** Only for a local stand-in for S3. */
+  S3_ENDPOINT: optional,
 });
 
 const parsed = schema.safeParse(process.env);

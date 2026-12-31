@@ -26,7 +26,8 @@ app.use(express.json({ limit: "100kb", verify: (req: express.Request, _res, buff
 app.use(cookieParser());
 
 const api = Router();
-api.get("/health", (_req, res) => { res.json({ status: "ok", ts: new Date().toISOString() }); });
+// The number of proxies is what TRUST_PROXY should be set to
+api.get("/health", (req, res) => { res.json({ status: "ok", ts: new Date().toISOString(), proxies: req.get("x-forwarded-for")?.split(",").length ?? 0 }); });
 api.get("/health/ready", async (_req, res) => {
   const database = await mongoose.connection.db?.command({ ping: 1 }, { timeoutMS: 2000 }).then(() => "up", () => "down") ?? "down";
   res.status(database === "up" ? 200 : 503).json({ status: database === "up" ? "ready" : "not ready", database });
