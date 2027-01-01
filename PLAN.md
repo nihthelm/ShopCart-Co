@@ -2,13 +2,13 @@
 
 <!-- progress:start -->
 ```text
-Overall                         ███████████████████░  95%   45 of 47 tasks
+Overall                         ████████████████████ 100%   47 of 47 tasks
 
 Phase 1  Stability and payments ████████████████████ 100%   Done
 Phase 2  Backend in TypeScript  ████████████████████ 100%   Done
 Phase 3  Frontend rebuild       ████████████████████ 100%   Done
 Phase 4  Reports and invoices   ████████████████████ 100%   Done
-Phase 5  Docker, CI and release ███████████████░░░░░  75%   In progress
+Phase 5  Docker, CI and release ████████████████████ 100%   Done
 ```
 <!-- progress:end -->
 
@@ -73,5 +73,5 @@ Tasks are ticked once their tests or checks pass. Details are in [CHANGES.md](CH
 - [x] Browser tests on phone and desktop sizes
 - [x] Error tracking and alerts with Sentry
 - [x] README rewritten, `.env.example` added
-- [ ] GitHub description and topics updated
-- [ ] Live site checked after release, with before and after Lighthouse scores
+- [x] GitHub description and topics updated
+- [x] Live site checked after release, with before and after Lighthouse scores
