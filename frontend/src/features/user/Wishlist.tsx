@@ -12,7 +12,7 @@ const Wishlist = () => {
       {isPending ? <ProductGridSkeleton count={4} />
         : error ? <Failed message={errorMessage(error)} retry={() => void refetch()} />
         : !data.length ? <Empty title="Nothing saved yet" action={<ButtonLink to="/shop">Browse the shop</ButtonLink>}>Tap the heart on a product to keep it here.</Empty>
-        : <div className={productGrid}>{data.map((p) => <ProductCard key={p._id} product={p} />)}</div>}
+        : <><h2 className="sr-only">Products</h2><div className={productGrid}>{data.map((p) => <ProductCard key={p._id} product={p} />)}</div></>}
     </>
   );
 };

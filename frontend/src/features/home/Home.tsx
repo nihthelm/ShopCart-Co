@@ -43,7 +43,7 @@ const Home = () => {
         </div>
         {hero ? (
           <Link to={`/products/${hero._id}`} className="group block">
-            <Photo src={hero.images[0]} alt="" width={1100} eager className="aspect-5/4 rounded-lg" />
+            <Photo src={hero.images[0]} alt="" width={900} sizes="(min-width: 768px) 55vw, 100vw" ratio="5:4" eager className="aspect-5/4 rounded-lg" />
             <p className="mt-3 flex justify-between text-sm"><span className="font-medium group-hover:underline">{hero.name}</span><span className="tabular-nums text-muted">{money(hero.price)}</span></p>
           </Link>
         ) : <Skeleton className="aspect-5/4 rounded-lg" />}
@@ -59,7 +59,7 @@ const Home = () => {
             {categories.data.slice(0, 6).map((c) => (
               <li key={c.name}>
                 <Link to={`/shop?${new URLSearchParams({ category: c.name })}`} className="group block">
-                  <Photo src={c.image} alt="" width={600} className="aspect-3/2 rounded-md" />
+                  <Photo src={c.image} alt="" width={640} sizes="(min-width: 1024px) 352px, 50vw" ratio="3:2" className="aspect-3/2 rounded-md" />
                   <p className="mt-2.5 text-sm"><span className="font-medium group-hover:underline">{c.name}</span> <span className="text-muted">{c.count}</span></p>
                 </Link>
               </li>

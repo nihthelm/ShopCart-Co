@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, LoaderCircle, Minus, Plus, Star } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Link, type LinkProps } from "react-router-dom";
-import { imageUrl } from "../../lib/format";
+import { imageSizes, imageUrl } from "../../lib/format";
 
 const cx = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
 
@@ -94,11 +94,11 @@ export const Stars = ({ rating, count }: { rating: number; count?: number }) => 
   </span>
 );
 
-/** A product photo that keeps its shape while loading and when there is no picture. */
-export const Photo = ({ src, alt, width, className, eager }: { src?: string; alt: string; width: number; className?: string; eager?: boolean }) => (
+/** A product photo that keeps its shape while loading and when there is no picture. `sizes` says how wide it is shown, so the browser can pick a width up to `width`. `ratio` must match the shape in `className`. */
+export const Photo = ({ src, alt, width, sizes, ratio, className, eager }: { src?: string; alt: string; width: number; sizes?: string; ratio?: string; className?: string; eager?: boolean }) => (
   <div className={cx("overflow-hidden bg-paper", className)}>
     {src
-      ? <img src={imageUrl(src, width)} alt={alt} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} decoding="async" className="size-full object-cover" />
+      ? <img sizes={sizes} srcSet={sizes && imageSizes(src, width, ratio)} src={imageUrl(src, width, ratio)} alt={alt} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} decoding="async" className="size-full object-cover" />
       : <div className="grid size-full place-items-center p-2 text-center text-xs text-muted">No photo yet</div>}
   </div>
 );

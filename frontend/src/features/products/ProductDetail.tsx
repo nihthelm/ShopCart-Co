@@ -77,7 +77,7 @@ const ProductDetail = () => {
       </nav>
       <div className="grid gap-8 md:grid-cols-2 md:gap-14">
         <div>
-          <Photo src={product.images[shown]} alt={product.name} width={1100} eager className="aspect-4/5 rounded-lg" />
+          <Photo src={product.images[shown]} alt={product.name} width={640} sizes="(min-width: 768px) 50vw, 100vw" ratio="4:5" eager className="aspect-4/5 rounded-lg" />
           {product.images.length > 1 && (
             <div className="mt-3 flex gap-3">
               {product.images.map((src, i) => (

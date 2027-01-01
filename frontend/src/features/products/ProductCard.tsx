@@ -15,7 +15,7 @@ const ProductCard = ({ product, eager }: { product: Product; eager?: boolean }) 
   return (
     <article className="group relative flex flex-col">
       <div className="relative">
-        <Photo src={product.images[0]} alt="" width={600} eager={eager} className={`aspect-4/5 rounded-md ${soldOut ? "opacity-60" : ""}`} />
+        <Photo src={product.images[0]} alt="" width={400} sizes="(min-width: 1024px) 260px, 50vw" ratio="4:5" eager={eager} className={`aspect-4/5 rounded-md ${soldOut ? "opacity-60" : ""}`} />
         {!soldOut && (
           <div role="group" aria-label={`${product.name} in your cart`} className="absolute right-2 bottom-2 z-10 flex items-center rounded-full border border-ink/25 bg-white">
             {inCart > 0 && (

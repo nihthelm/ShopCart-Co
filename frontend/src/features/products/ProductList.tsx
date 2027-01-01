@@ -66,6 +66,7 @@ const ProductList = () => {
           ? <Empty title="Nothing matches" action={filtered && <Button variant="outline" onClick={() => setParams({})}>Clear filters</Button>}>Try fewer filters or a different word.</Empty>
           : (
             <div className={products.isPlaceholderData ? "opacity-60 transition-opacity" : ""}>
+              <h2 className="sr-only">Products</h2>
               <div className={productGrid}>{products.data.products.map((p, i) => <ProductCard key={p._id} product={p} eager={i < 4} />)}</div>
               <Pagination page={page} totalPages={products.data.totalPages} onChange={(next) => { set({ page: next > 1 ? String(next) : "" }); window.scrollTo(0, 0); }} />
             </div>

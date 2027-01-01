@@ -46,6 +46,7 @@ test("the refresh cookie is HTTP-only for 7 days, and only a hash is stored", as
   const { header, cookie } = await login();
   expect(header).toMatch(/HttpOnly/);
   expect(header).toMatch(/Secure/);
+  expect(header).toMatch(/SameSite=Lax/);
   expect(header).toMatch(/Max-Age=604800/);
   const session = (await Session.findOne().lean())!;
   expect(JSON.stringify(session)).not.toContain(cookie.split(".")[1]);
