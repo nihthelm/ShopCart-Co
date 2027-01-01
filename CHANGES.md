@@ -15,6 +15,7 @@ Newest first.
 - The README is rewritten to match the code, with pictures, a diagram and steps to run the shop.
 - Product lists have a heading for screen readers, and there is a `robots.txt`.
 - The demo catalogue grows from 37 to 279 products, 45 to 49 in each category. Every photo is CC0 and credited. The seed script reuses photos that are already uploaded.
+- Each screen downloads product photos in the size it needs, already cropped. Twelve product photos on a phone take 123 KB instead of 217 KB.
 
 Tested: all three checks pass on GitHub, including 8 browser tests. 118 API tests, two of them against a stand-in for Sentry. On the live site, test errors reach Sentry, and signing in, staying signed in and signing out work in Chrome with third-party cookies blocked.
 
