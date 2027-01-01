@@ -71,7 +71,7 @@ Tasks are ticked once their tests or checks pass. Details are in [CHANGES.md](CH
 - [x] GitHub Actions: lint, type check, tests, build, Docker build
 - [ ] `render.yaml` matches the real services, API served from the site's own address
 - [x] Browser tests on phone and desktop sizes
-- [ ] Error tracking and alerts with Sentry, uptime check
+- [ ] Error tracking and alerts with Sentry
 - [ ] README rewritten, `.env.example` added
 - [ ] GitHub description and topics updated
 - [ ] Live site checked after release, with before and after Lighthouse scores
