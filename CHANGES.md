@@ -11,8 +11,19 @@ Newest first.
 - `/health` also shows the running version and the visitor's address as the API sees it.
 - Requests that the site forwards to the API are matched to the right visitor, so request limits work the same on both addresses.
 - Unexpected errors in the API or the site can be sent to Sentry. Reports hold the error, the route and the request ID, but no addresses, cookies, passwords or reset tokens. It stays off until a DSN is set.
+- The live site now serves the API from its own address, so the login cookie is first-party. The cookie is also `SameSite=Lax`, so other sites can't send it with their requests.
+- The README is rewritten to match the code, with pictures, a diagram and steps to run the shop.
+- Product lists have a heading for screen readers, and there is a `robots.txt`.
 
-Tested: all three checks pass on GitHub, including 8 browser tests. 118 API tests, two of them against a stand-in for Sentry, and a planted error in Chrome.
+Tested: all three checks pass on GitHub, including 8 browser tests. 118 API tests, two of them against a stand-in for Sentry. On the live site, test errors reach Sentry, and signing in, staying signed in and signing out work in Chrome with third-party cookies blocked.
+
+Lighthouse on the shop page, before the rebuild and now (phone settings, same catalogue, median of 3 runs):
+
+| | Before | Now |
+|---|---|---|
+| Performance | 88 | 94 |
+| Accessibility | 90 | 100 |
+| Downloaded | 2,324 KB | 439 KB |
 
 ## After phase 4: Sign-in and cart (2027-01-01)
 

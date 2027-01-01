@@ -12,7 +12,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /** Two tabs can refresh at the same moment, so the token just replaced still works briefly. */
 const GRACE_MS = 10_000;
 const COOKIE = "jwt";
-const cookieOptions: CookieOptions = { httpOnly: true, secure: true, sameSite: "none" };
+const cookieOptions: CookieOptions = { httpOnly: true, secure: true, sameSite: "lax" };
 
 const hash = (secret: string) => createHmac("sha256", env.REFRESH_TOKEN_SECRET).update(secret).digest("hex");
 const newSecret = () => randomBytes(32).toString("base64url");

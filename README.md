@@ -1,633 +1,114 @@
-# 🛒 ShopCart Co. — Full-Stack E-Commerce Platform
+# ShopCart Co.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/React-18.2.0-61DAFB?logo=react&logoColor=white" alt="React" />
-  <img src="https://img.shields.io/badge/TypeScript-5.4-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Node.js-18+-339933?logo=node.js&logoColor=white" alt="Node.js" />
-  <img src="https://img.shields.io/badge/Express-4.19-000000?logo=express&logoColor=white" alt="Express" />
-  <img src="https://img.shields.io/badge/MongoDB-8.3-47A248?logo=mongodb&logoColor=white" alt="MongoDB" />
-  <img src="https://img.shields.io/badge/JWT-Auth-000000?logo=json-web-tokens" alt="JWT" />
-  <img src="https://img.shields.io/badge/Cloudinary-Media-FF6B35?logo=cloudinary" alt="Cloudinary" />
-  <br />
-  <strong>Secure • Scalable • Production-Ready</strong>
-</p>
+[![CI](https://github.com/nihthelm/ShopCart-Co/actions/workflows/ci.yml/badge.svg)](https://github.com/nihthelm/ShopCart-Co/actions/workflows/ci.yml)
 
----
+A full-stack online shop: browse, fill a cart, pay with Stripe or Razorpay in test mode, and get an invoice. It has an admin dashboard with sales reports.
 
-## 📋 Table of Contents
+**[Open the shop](https://shopcart-co.onrender.com)**. It runs on free hosting, so the first visit can take up to a minute to load products.
 
-- [✨ Overview](#-overview)
-- [🚀 Key Features](#-key-features)
-- [🛠 Tech Stack](#-tech-stack)
-- [📁 Project Structure](#-project-structure)
-- [⚙️ Getting Started](#️-getting-started)
-- [🔐 Environment Variables](#-environment-variables)
-- [🔑 Authentication Flow](#-authentication-flow)
-- [📡 API Reference](#-api-reference)
-- [🛡 Security Practices](#-security-practices)
-- [🧪 Testing](#-testing)
-- [🚀 Deployment](#-deployment)
-- [🤝 Contributing](#-contributing)
-- [📄 License](#-license)
+- **Admin dashboard:** choose **Look around the admin dashboard** on the [sign-in page](https://shopcart-co.onrender.com/login). It's read-only, needs no account and hides customer details.
+- **Paying:** create an account, then use card `4242 4242 4242 4242` with any future date and any CVC. No real money moves and nothing is delivered.
 
----
+![The shop page, with category, price and stock filters](docs/shop.jpg)
 
-## ✨ Overview
+| Admin dashboard | Product page on a phone |
+|---|---|
+| ![Admin dashboard with charts of orders and revenue](docs/admin.jpg) | ![A product page at phone width](docs/phone.jpg) |
 
-**ShopCart Co.** is a production-grade, full-stack e-commerce application built to demonstrate real-world shopping platform functionality with enterprise-level security patterns.
+## What it does
 
-> 🎯 **Core Philosophy**: Users can browse products freely without authentication. Login is required *only* when interacting with personalized features (cart, orders, account management), creating a frictionless discovery-to-purchase journey.
+**Customers** can search, sort and filter products, fill a cart before signing in, use coupons, save addresses and a wishlist, follow their orders, cancel for a refund, download invoices and review what they've received.
 
-### 🎭 Role-Based Access
+**Admins** can manage products and photos, move orders along and refund them, run coupons, disable accounts, and see monthly growth, repeat customers and coupon results.
 
-| Role | Permissions |
-|------|------------|
-| 👤 **Guest** | Browse products, search, filter, view details |
-| 🔐 **User** | All guest features + cart management, order history, profile settings |
-| 👑 **Admin** | All user features + product CRUD, user management, platform analytics |
-
----
-
-## 🚀 Key Features
-
-### 🛍 User Experience
-```
-✅ Public product browsing with search, pagination & filtering
-✅ Persistent shopping cart (DB-backed, restored after login)
-✅ One-click order creation with cart auto-clear
-✅ Order history tracking
-✅ Responsive, accessible UI with loading states & error handling
-```
-
-### 🔐 Security & Authentication
-```
-✅ JWT-based auth with short-lived access tokens (15min)
-✅ Refresh token rotation stored in HTTP-only cookies
-✅ Role-based access control (RBAC) middleware
-✅ Rate limiting on auth endpoints (5 attempts/15min)
-✅ CORS whitelist with credential support
-✅ Input validation via Zod schemas
-```
-
-### 🖼 Media & Product Management
-```
-✅ Multi-image upload via Multer + Cloudinary integration
-✅ Image validation: type (jpg/png/webp), size (≤5MB), count (1-5)
-✅ Soft-delete support for products (isDeleted flag)
-✅ Admin dashboard for product CRUD operations
-```
-
-### 📊 Admin Capabilities
-```
-✅ User management: enable/disable accounts
-✅ Platform statistics: total users, products, orders
-✅ Product analytics & inventory tracking
-✅ Centralized logging (requests, errors)
-```
-
----
-
-## 🛠 Tech Stack
-
-### Frontend (`/frontend`)
-| Technology | Purpose | Version |
-|-----------|---------|---------|
-| **React** | UI Library | 18.2.0 |
-| **TypeScript** | Type Safety | 5.4+ |
-| **Vite** | Build Tool & Dev Server | 5.1.4 |
-| **React Router** | Client-side Routing | 6.23+ |
-| **Axios** | HTTP Client | 1.6+ |
-| **JWT Decode** | Token Parsing | 4.0.0 |
-| **ESLint + Prettier** | Code Quality | Latest |
-
-### Backend (`/backend`)
-| Technology | Purpose | Version |
-|-----------|---------|---------|
-| **Node.js** | Runtime | 18+ |
-| **Express** | Web Framework | 4.19+ |
-| **MongoDB + Mongoose** | Database & ODM | 8.3+ |
-| **JWT** | Authentication | 9.0+ |
-| **Bcrypt** | Password Hashing | 6.0+ |
-| **Cloudinary** | Image Storage | 2.9+ |
-| **Multer** | File Upload Handling | 1.4.5-lts |
-| **Zod** | Request Validation | 3.23+ |
-| **Express Rate Limit** | Brute-force Protection | 7.0+ |
-| **Cookie Parser** | HTTP-only Cookie Handling | 1.4.6 |
-
-### DevOps & Tooling
-```bash
-✅ Nodemon — Hot reload for development
-✅ dotenv — Environment configuration management
-✅ Morgan-style custom logger — Request auditing
-✅ Centralized error handler — Consistent error responses
-✅ .gitignore — Security-first defaults (no secrets committed)
-```
-
----
-
-## 📁 Project Structure
-
-```
-ShopCart-Co.-enhanced/
-├── 📄 README.md                 # This file
-├── 📦 package-lock.json         # Root lockfile (monorepo-style)
-│
-├── 🖥 backend/
-│   ├── 📄 .env                  # Environment variables (git-ignored)
-│   ├── 📄 package.json          # Backend dependencies & scripts
-│   ├── 📁 logs/                 # Runtime logs (requests, errors)
-│   │   ├── req.log
-│   │   ├── err.log
-│   │   └── requests.log
-│   │
-│   ├── 📁 src/
-│   │   ├── 📄 app.js            # Express app configuration
-│   │   ├── 📄 server.js         # Entry point: DB connect + server start
-│   │   │
-│   │   ├── 📁 config/           # Configuration modules
-│   │   │   ├── allowedOrigins.js
-│   │   │   ├── cloudinary.js
-│   │   │   ├── corsOptions.js
-│   │   │   ├── db.js            # MongoDB connection
-│   │   │   └── roles.js         # Role constants (User:2001, Admin:5150)
-│   │   │
-│   │   ├── 📁 controllers/      # Business logic handlers
-│   │   │   ├── admin.controller.js
-│   │   │   ├── auth.controller.js
-│   │   │   ├── cart.controller.js
-│   │   │   ├── product.controller.js
-│   │   │   └── ... (order, user, refresh, etc.)
-│   │   │
-│   │   ├── 📁 middleware/       # Reusable middleware
-│   │   │   ├── credentials.js   # CORS credential header injector
-│   │   │   ├── errorHandler.js  # Global error handler
-│   │   │   ├── logger.js        # File-based request logger
-│   │   │   ├── rateLimiter.js   # Auth endpoint protection
-│   │   │   ├── upload.js        # Multer+Cloudinary config
-│   │   │   ├── verifyJWT.js     # Access token validation
-│   │   │   └── verifyRoles.js   # RBAC enforcement
-│   │   │
-│   │   ├── 📁 models/           # Mongoose schemas
-│   │   │   ├── User.js          # username, roles, refreshToken, active
-│   │   │   ├── Product.js       # name, price, images[], isDeleted
-│   │   │   ├── Cart.js          # user, items[{productId, qty}]
-│   │   │   └── Order.js         # user, items, totalAmount
-│   │   │
-│   │   ├── 📁 routes/           # API route definitions
-│   │   │   ├── auth.routes.js   # /auth/login, /register, /refresh, /logout
-│   │   │   ├── product.routes.js# Public + Admin product endpoints
-│   │   │   ├── cart.routes.js   # Protected cart operations
-│   │   │   └── ... (admin, order, user)
-│   │   │
-│   │   ├── 📁 services/         # Business logic abstraction
-│   │   │   ├── cloudinary.service.js
-│   │   │   └── stats.service.js
-│   │   │
-│   │   └── 📁 utils/            # Helpers
-│   │       ├── apiError.js      # Custom error class
-│   │       ├── apiResponse.js   # Standardized response wrapper
-│   │       └── validators.js    # Reusable validation functions
-│   │
-│   └── 📄 ReadMe.md             # Backend-specific notes
-│
-├── 🎨 frontend/
-│   ├── 📄 .env                  # Frontend env vars (VITE_*)
-│   ├── 📄 package.json          # Frontend dependencies & scripts
-│   ├── 📄 vite.config.ts        # Vite + React plugin config
-│   ├── 📄 tsconfig.*.json       # TypeScript configuration
-│   ├── 📄 eslint.config.js      # ESLint flat config
-│   ├── 📄 index.html            # Entry HTML with SEO meta
-│   │
-│   ├── 📁 public/
-│   │   └── _redirects          # SPA fallback for Netlify/Render
-│   │
-│   └── 📁 src/
-│       ├── 📄 main.tsx          # React root + Context providers
-│       ├── 📁 api/              # API service layer (axios instances)
-│       │   ├── axios.ts         # axiosPublic + axiosPrivate instances
-│       │   ├── auth.api.ts      # login, register, refresh, logout
-│       │   ├── product.api.ts   # getProducts, createProduct, etc.
-│       │   └── cart.api.ts      # cart CRUD operations
-│       │
-│       ├── 📁 app/              # App composition
-│       │   ├── App.tsx          # Root component with Router
-│       │   └── routes.tsx       # Route definitions + guards
-│       │
-│       ├── 📁 auth/             # Auth-related components
-│       │   ├── Login.tsx
-│       │   ├── Register.tsx
-│       │   ├── RequireAuth.tsx  # Protected route wrapper
-│       │   ├── RequireAdmin.tsx # Admin-only route wrapper
-│       │   └── PersistLogin.tsx # Refresh token handler
-│       │
-│       ├── 📁 components/       # Reusable UI components
-│       │   ├── common/          # Loader, ErrorBox, Pagination, NotFound
-│       │   └── layout/          # Header, Footer
-│       │
-│       ├── 📁 context/          # React Context providers
-│       │   ├── AuthContext.tsx  # Auth state management
-│       │   └── CartContext.tsx  # Cart state + sync logic
-│       │
-│       ├── 📁 features/         # Feature-based modules
-│       │   ├── products/        # ProductList, ProductDetail
-│       │   ├── cart/            # CartPage, CartItem
-│       │   ├── orders/          # OrderHistory
-│       │   └── admin/           # Dashboard, ProductManager, UserTable
-│       │
-│       ├── 📁 hooks/            # Custom React hooks
-│       │   ├── useAuth.ts       # Auth context accessor
-│       │   ├── useCart.ts       # Cart context + API integration
-│       │   └── useAxiosPrivate.ts# Auto-refresh token interceptor
-│       │
-│       ├── 📁 styles/           # Global CSS variables & resets
-│       │   └── global.css
-│       │
-│       └── 📁 utils/            # Frontend utilities
-│           └── tokenUtils.ts    # JWT decoding helpers
-│
-└── 📄 .gitignore                # Security-first ignore rules
-```
-
----
-
-## ⚙️ Getting Started
-
-### Prerequisites
-```bash
-✅ Node.js >= 18.x
-✅ MongoDB Atlas account (or local MongoDB 6+)
-✅ Cloudinary account (for image uploads)
-✅ npm or yarn package manager
-```
-
-### 1️⃣ Clone & Install
-```bash
-# Clone repository
-git clone https://github.com/your-username/shopcart-co-enhanced.git
-cd shopcart-co-enhanced
-
-# Install backend dependencies
-cd backend
-npm install
-
-# Install frontend dependencies
-cd ../frontend
-npm install
-```
-
-### 2️⃣ Configure Environment Variables
-
-#### Backend (`backend/.env`)
-```env
-# Server
-PORT=3500
-NODE_ENV=development
-
-# MongoDB (Atlas recommended)
-MONGO_URI=mongodb+srv://<user>:<password>@cluster.mongodb.net/ShopCartDB?retryWrites=true&w=majority
-
-# JWT Secrets (generate with: node -e "console.log(require('crypto').randomBytes(64).toString('hex'))")
-ACCESS_TOKEN_SECRET=your_64_char_access_secret_here
-REFRESH_TOKEN_SECRET=your_64_char_refresh_secret_here
-
-# Cloudinary (https://cloudinary.com/console)
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
-
-# CORS
-FRONTEND_URL=http://localhost:5173
-```
-
-#### Frontend (`frontend/.env`)
-```env
-# API Base URL
-VITE_API_BASE_URL=http://localhost:3500
-
-# Environment mode (for conditional logic)
-VITE_ENV=development
-```
-
-> 🔐 **Security Note**: Never commit `.env` files. Use `.env.example` templates for team onboarding.
-
-### 3️⃣ Run Development Servers
-
-```bash
-# Terminal 1: Start backend (with nodemon hot-reload)
-cd backend
-npm run dev
-# → Server running on http://localhost:3500
-
-# Terminal 2: Start frontend (Vite dev server)
-cd frontend
-npm run dev
-# → App available at http://localhost:5173
-```
-
-### 4️⃣ Verify Setup
-1. Visit `http://localhost:5173`
-2. Browse products as guest
-3. Register a new account → verify login persists cart
-4. Login as admin (manually set `roles.Admin: XXXX` in MongoDB) → access `/admin` dashboard
-
----
-
-## 🔐 Authentication Flow
+## How it works
 
 ```mermaid
-sequenceDiagram
-    participant U as User
-    participant F as Frontend
-    participant B as Backend
-    participant DB as MongoDB
-
-    U->>F: Enter credentials + submit
-    F->>B: POST /auth/login {user, pwd}
-    B->>DB: Find user + verify password (bcrypt)
-    DB-->>B: User document
-    B->>B: Generate access_token (15min) + refresh_token (7d)
-    B->>DB: Store refresh_token hash in user doc
-    B->>F: Set-Cookie: jwt=refresh_token (httpOnly, secure, sameSite=None)
-    B-->>F: { accessToken }
-    F->>F: Store accessToken in memory/context
-    F->>B: Subsequent requests: Authorization: Bearer <accessToken>
-    B->>B: verifyJWT middleware validates token
-    B-->>F: Protected resource
-
-    Note over F,B: When access token expires:
-    F->>B: GET /auth/refresh (with cookie)
-    B->>B: Verify refresh token + rotate (issue new pair)
-    B->>DB: Update refresh_token in user doc
-    B-->>F: { newAccessToken } + new Set-Cookie
-    F->>F: Retry original request with new token
+flowchart LR
+  Site["Site<br/>React, Tailwind"] -->|/api| API["API<br/>Express, TypeScript"]
+  Pay["Stripe and Razorpay"] -->|signed webhooks| API
+  API -->|refunds| Pay
+  API <--> Mongo[("MongoDB<br/>shop and job queue")]
+  Mongo --> Worker["Background worker"]
+  Worker --> PG[("PostgreSQL<br/>sales reports")]
+  Worker --> S3["Amazon S3<br/>invoices"]
+  Worker --> Mail["Order emails"]
 ```
 
-### Token Lifecycle
-| Token Type | Lifetime | Storage | Purpose |
-|-----------|----------|---------|---------|
-| `accessToken` | 15 minutes | Memory (React Context) | Authorize API requests |
-| `refreshToken` | 7 days | HTTP-only cookie | Obtain new access tokens |
+The worker runs inside the API process. MongoDB is the source of truth, and PostgreSQL holds a copy of paid orders for reporting.
 
-> 🔄 **Token Rotation**: Every refresh invalidates the old refresh token and issues a new pair — mitigating replay attacks.
+### Decisions worth a look
 
----
+| Problem | Approach | Code |
+|---|---|---|
+| Two people buy the last item | Checkout takes stock with one conditional update inside a transaction, and holds it for 30 minutes. In a test, 50 simultaneous checkouts for 10 units sell exactly 10. | [orders.ts](backend/src/services/orders.ts), [test](backend/tests/stock.test.ts) |
+| The browser and a webhook report the same payment | Both call one function, and only the first call changes the order. Repeated webhook events are ignored. | [orders.ts](backend/src/services/orders.ts), [test](backend/tests/payments.test.ts) |
+| Payment arrives after the hold ran out | The items are taken again if they're still there. Otherwise the payment is refunded. | [orders.ts](backend/src/services/orders.ts) |
+| The site and the API disagree on a total | Only the API works out prices, in whole cents. The site shows what it returns. | [pricing.ts](backend/src/services/pricing.ts) |
+| S3, email or PostgreSQL is down during checkout | Follow-up jobs are saved in the same transaction as the order, then retried with growing pauses. Checkout never waits for them. | [outbox.ts](backend/src/services/outbox.ts), [test](backend/tests/reports.test.ts) |
+| A login token is stolen | Access tokens last 15 minutes. Refresh tokens change on every use, are stored only as hashes, and reusing an old one ends that session. | [sessions.ts](backend/src/services/sessions.ts), [test](backend/tests/auth.test.ts) |
 
-## 📡 API Reference
+## Built with
 
-### 🌐 Public Endpoints
-```http
-GET  /products?page=1&limit=10&search=laptop
-→ { products: [...], totalPages: 5, currentPage: 1 }
+| Part | Tools |
+|---|---|
+| Site | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query, Recharts |
+| API | Node.js, Express 5, TypeScript, Zod, Mongoose, pino |
+| Data | MongoDB, PostgreSQL, Amazon S3, Cloudinary |
+| Payments | Stripe, Razorpay |
+| Tests and delivery | Vitest, Supertest, Playwright, Docker, GitHub Actions, Render, Sentry |
 
-GET  /products/:id
-→ { _id, name, price, description, images[], stock, ... }
-```
+## Run it
 
-### 🔐 Protected Endpoints (User)
-```http
-GET  /cart
-→ { items: [{ productId, qty, product: {...} }] }
-
-POST /cart
-→ { productId, qty } 
-← 201 Created + updated cart
-
-PUT  /cart
-→ { productId, qty } (update quantity)
-
-DELETE /cart/:productId
-→ Remove item from cart
-
-DELETE /cart
-→ Clear entire cart
-
-POST /orders
-→ Create order from cart + clear cart
-← 201 Created + order object
-
-GET  /orders/me
-→ User's order history
-
-GET  /users/me
-→ Current user profile (sans password/refreshToken)
-```
-
-### 👑 Admin Endpoints
-```http
-GET  /admin/stats
-→ { totalUsers, totalProducts, totalOrders }
-
-GET  /admin/users
-→ List all users (select -password -refreshToken)
-
-PATCH /admin/users/:id/disable
-PATCH /admin/users/:id/enable
-
-POST /products/admin          # Create product
-PUT  /products/admin/:id      # Update product
-DELETE /products/admin/:id    # Soft-delete (isDeleted=true)
-
-# All admin routes require:
-# - Valid JWT access token
-# - roles array includes Admin (5150)
-```
-
-### 🔁 Token Management
-```http
-GET /auth/refresh
-→ Uses HTTP-only cookie to issue new access+refresh tokens
-
-POST /auth/logout
-→ Clears refresh token cookie + invalidates server-side token
-```
-
----
-
-## 🛡 Security Practices
-
-### ✅ Implemented Protections
-```javascript
-// 1. HTTP-only, Secure, SameSite=None cookies for refresh tokens
-res.cookie("jwt", refreshToken, {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "None",
-  maxAge: 7 * 24 * 60 * 60 * 1000
-});
-
-// 2. Rate limiting on auth endpoints (5 attempts / 15 min)
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 5,
-  message: { message: "Too many login attempts. Try again later." }
-});
-
-// 3. Centralized error handling (no stack traces in prod)
-app.use((err, req, res, next) => {
-  console.error(err.stack); // Log internally
-  res.status(res.statusCode !== 200 ? res.statusCode : 500).json({
-    message: process.env.NODE_ENV === "production" 
-      ? "Internal Server Error" 
-      : err.message
-  });
-});
-
-// 4. Input validation with Zod
-const productSchema = z.object({
-  name: z.string().min(1),
-  price: z.number().positive(),
-  // ...
-});
-app.post("/admin/products", validateRequest(productSchema), createProduct);
-
-// 5. CORS whitelist + credential support
-const corsOptions = {
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) callback(null, true);
-    else callback(new Error("Not allowed by CORS"));
-  },
-  credentials: true
-};
-```
-
-### 🔒 Best Practices Followed
-- ✅ Passwords hashed with bcrypt (salt rounds: 10)
-- ✅ Sensitive data excluded from API responses (`-password -refreshToken`)
-- ✅ Soft deletes prevent accidental data loss
-- ✅ Environment-based config (no hardcoded secrets)
-- ✅ Request logging for audit trails
-- ✅ Role checks at route *and* controller levels (defense in depth)
-
----
-
-## 🧪 Testing (Planned)
+With [Docker](https://docs.docker.com/get-started/get-docker/), this starts the whole shop with its databases, a stand-in for S3 and the demo catalogue:
 
 ```bash
-# Backend: Jest + Supertest
-npm test          # Run unit tests
-npm run test:e2e  # Run API integration tests
-
-# Frontend: Vitest + React Testing Library
-npm test          # Component unit tests
-npm run test:e2e  # Cypress E2E flows (planned)
-
-# Coverage reports
-npm run test:coverage
+git clone https://github.com/nihthelm/ShopCart-Co.git
+cd ShopCart-Co
+docker compose up --build
 ```
 
-### Test Coverage Targets
-| Module | Target | Current |
-|--------|--------|---------|
-| Auth Controllers | 90% | 🟡 Pending |
-| Cart Logic | 85% | 🟡 Pending |
-| Middleware | 95% | 🟡 Pending |
-| API Routes | 80% | 🟡 Pending |
+Open http://localhost:8080. To try payments, put your own Stripe or Razorpay **test** keys in a `.env` file beside `docker-compose.yml`. The names are in [backend/.env.example](backend/.env.example), plus `VITE_STRIPE_PUBLISHABLE_KEY` for the card form.
 
-> 💡 *Testing infrastructure is scaffolded — contributions welcome!*
+<details>
+<summary>Without Docker</summary>
 
----
+You need Node.js 22 or newer and a MongoDB replica set, such as a free MongoDB Atlas cluster or a local set of one. Transactions don't work without one.
 
-## 🚀 Deployment
-
-### Backend (Render / Railway / AWS)
-```yaml
-# render.yaml example
-services:
-  - type: web
-    name: shopcart-api
-    env: node
-    buildCommand: npm install
-    startCommand: npm start
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: MONGO_URI
-        sync: false
-      - key: ACCESS_TOKEN_SECRET
-        sync: false
-      # ... other secrets
-```
-
-### Frontend (Vercel / Netlify / Render Static)
 ```bash
-# Build command
-npm run build
+# API, at http://localhost:3500
+cd backend
+cp .env.example .env    # set MONGODB_URI and the two token secrets
+npm ci
+npm run seed            # add "-- --remote" if the database isn't on this computer
+npm run dev
 
-# Output directory
-dist/
-
-# Redirect rule (SPA fallback)
-/*    /index.html   200
+# Site, at http://localhost:5173, in another terminal
+cd frontend
+cp .env.example .env
+npm ci
+npm run dev
 ```
 
-### Database
-- ✅ Use **MongoDB Atlas** for managed clusters
-- ✅ Enable **IP whitelist** + **network access controls**
-- ✅ Regular **backups** via Atlas snapshots
-- ✅ Index critical fields: `username`, `productId`, `user` in carts/orders
+Payments, photos, email, reports, invoices and error alerts each switch on when their settings are filled in.
 
-### Production Checklist
-```bash
-[ ] Set NODE_ENV=production
-[ ] Use strong, randomly generated JWT secrets
-[ ] Enable HTTPS (Let's Encrypt / platform-provided)
-[ ] Set cookie `secure: true` in production
-[ ] Configure Cloudinary upload presets (unsigned for frontend)
-[ ] Enable MongoDB Atlas backup + monitoring
-[ ] Set up log aggregation (e.g., Papertrail, Datadog)
-[ ] Add health check endpoint: GET /health → { status: "ok", uptime }
+</details>
+
+## Tests
+
+| What | How to run |
+|---|---|
+| 118 API tests on real, temporary MongoDB and PostgreSQL servers | `npm test` in `backend`. PostgreSQL must be installed; `PG_BIN` can point to its `bin` folder. |
+| Browser tests on desktop and phone sizes | `npm ci`, then `npm test` in `e2e`, with Docker running the shop. Uses your installed Chrome. |
+
+GitHub Actions runs these on every pull request, along with lint, type checks and the Docker build. The live shop updates only after they pass on `main`.
+
+## Folders
+
+```text
+backend/    API: routes, services, payment gateways, SQL migrations, seed script, tests
+frontend/   Site: pages by feature, shared components, API client
+e2e/        Browser tests
 ```
 
----
-
-## 🤝 Contributing
-
-We welcome contributions! Here's how to get started:
-
-### 1. Fork & Clone
-```bash
-git fork https://github.com/your-org/shopcart-co-enhanced
-git clone https://github.com/your-username/shopcart-co-enhanced.git
-cd shopcart-co-enhanced
-```
-
-### 2. Create Feature Branch
-```bash
-git checkout -b feature/your-feature-name
-```
-
-### 3. Develop & Test
-```bash
-# Install dependencies
-cd backend && npm install
-cd ../frontend && npm install
-
-# Run linters
-cd backend && npm run lint
-cd ../frontend && npm run lint
-
-# Run tests (when implemented)
-npm test
-```
-
-### 4. Commit Convention
-```bash
-# Use Conventional Commits
-git commit -m "feat(auth): add password strength validator"
-git commit -m "fix(cart): prevent negative quantities"
-git commit -m "docs(readme): update API examples"
-```
-
-### 5. Submit PR
-- ✅ Include description of changes
-- ✅ Add/update tests if applicable
-- ✅ Ensure CI passes (lint + tests)
-- ✅ Request review from maintainers
-
-### 🎯 Good First Issues
-Look for labels:  
-`good first issue` • `help wanted` • `documentation`
-
----
-
-*Built with ❤️ from developer who value clean architecture, security, and user experience.* 🚀
+[CHANGES.md](CHANGES.md) records what changed and how it was tested, and [PLAN.md](PLAN.md) tracks progress. Product photos are CC0, credited in [catalogue.json](backend/scripts/catalogue.json).
