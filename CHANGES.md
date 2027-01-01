@@ -2,6 +2,16 @@
 
 Newest first.
 
+## Phase 5: Docker, CI and release (in progress)
+
+- `docker compose up --build` starts the whole shop at http://localhost:8080 with MongoDB, PostgreSQL, a stand-in for S3 and the demo catalogue. The API and site run as ordinary users, and the site serves the API from its own address.
+- GitHub Actions runs type checks, lint, the API tests and both builds on every pull request, then browser tests against the Docker setup.
+- Browser tests cover browsing, a guest cart through to checkout, sign-in by email and the demo admin, on desktop and phone sizes.
+- `render.yaml` describes the real services, and there are sample settings files for both parts.
+- `/health` also shows the running version and the visitor's address as the API sees it.
+
+Tested: all three checks pass on GitHub, including 8 browser tests.
+
 ## After phase 4: Sign-in and cart (2027-01-01)
 
 - People can sign in with their email or their username.
