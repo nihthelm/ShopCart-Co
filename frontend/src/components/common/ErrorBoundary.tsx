@@ -1,10 +1,14 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { sendAlert } from "../../lib/alerts";
 
 /** Shows a way back instead of a blank page if something breaks while drawing the site. */
 class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  override componentDidCatch(error: Error, info: ErrorInfo) { console.error(error, info.componentStack); }
+  override componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error(error, info.componentStack);
+    sendAlert(error);
+  }
   override render() {
     if (!this.state.failed) return this.props.children;
     return (

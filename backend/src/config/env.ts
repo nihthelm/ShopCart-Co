@@ -14,6 +14,8 @@ const schema = z.object({
   /** How many proxies sit in front of the API: 3 on Render, as `/health` reports. Client IPs for rate limits depend on it. */
   TRUST_PROXY: z.preprocess((v) => v || undefined, z.coerce.number().int().min(0).default(process.env.RENDER ? 3 : 1)),
   LOG_LEVEL: optional,
+  /** Sends unexpected errors to Sentry. */
+  SENTRY_DSN: z.preprocess((v) => v || undefined, z.url().optional()),
 
   STRIPE_SECRET_KEY: optional,
   STRIPE_WEBHOOK_SECRET: optional,

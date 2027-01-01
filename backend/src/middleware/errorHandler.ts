@@ -2,6 +2,7 @@ import type { ErrorRequestHandler } from "express";
 import mongoose from "mongoose";
 import { MulterError } from "multer";
 import { ZodError } from "zod";
+import { alerts } from "../config/alerts.js";
 import { env } from "../config/env.js";
 import { AppError } from "../utils/apiError.js";
 
@@ -25,6 +26,9 @@ const describe = (err: unknown): { status: number; message: string; fields?: { p
 export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   if (res.headersSent) return next(err);
   const { status, ...body } = describe(err);
-  if (status >= 500) req.log.error({ err }, "Request failed");
+  if (status >= 500) {
+    req.log.error({ err }, "Request failed");
+    alerts.send(err, { requestId: String(req.id), method: req.method, route: req.originalUrl.split("?")[0]!.replace(/[0-9a-f]{24,}/gi, ":id") });
+  }
   res.status(status).json({ ...body, requestId: req.id });
 };

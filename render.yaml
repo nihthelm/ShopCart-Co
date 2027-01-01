@@ -31,6 +31,7 @@ services:
       - { key: S3_BUCKET, sync: false }
       - { key: AWS_ACCESS_KEY_ID, sync: false }
       - { key: AWS_SECRET_ACCESS_KEY, sync: false }
+      - { key: SENTRY_DSN, sync: false }
 
   - type: web
     name: shopcart-co
@@ -46,3 +47,4 @@ services:
     envVars:
       - { key: VITE_API_BASE_URL, value: /api }
       - { key: VITE_STRIPE_PUBLISHABLE_KEY, sync: false }
+      - { key: VITE_SENTRY_DSN, sync: false }
