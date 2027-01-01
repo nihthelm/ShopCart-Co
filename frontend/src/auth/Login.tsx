@@ -37,7 +37,7 @@ const Login = () => {
     <AuthCard title="Sign in" footer={<>New here? <Link to="/register" state={state}>Create an account</Link></>}>
       <form onSubmit={submit} className="space-y-5">
         <FormError>{error}</FormError>
-        <Input label="Username" name="username" defaultValue={state?.username} required autoComplete="username" autoCapitalize="none" />
+        <Input label="Username or email" name="username" defaultValue={state?.username} required autoComplete="username" autoCapitalize="none" />
         <PasswordInput label="Password" name="password" required autoComplete="current-password" />
         <Button type="submit" className="w-full" loading={busy === "form"} disabled={Boolean(busy)}>Sign in</Button>
         <p className="text-center text-sm"><Link to="/forgot-password" className="text-muted underline hover:text-ink">Forgot your password?</Link></p>

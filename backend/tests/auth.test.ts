@@ -1,3 +1,4 @@
+import jwt from "jsonwebtoken";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { mailer } from "../src/services/mail.js";
 import { ADMIN, app, as, clear, connect, disconnect, request, Session, User } from "./helpers/app.js";
@@ -25,6 +26,19 @@ test("sign-up needs a unique username and email", async () => {
   expect((await register({ user: "sam2", email: "SAM@example.com" })).body.message).toBe("Email already registered");
   expect((await register({ user: "kim", email: "nope" })).status).toBe(400);
   expect((await register({ user: "kim", email: "kim@example.com", pwd: "short" })).status).toBe(400);
+});
+
+test("signing in works with the username, or the email in any case", async () => {
+  await register();
+  const signIn = (user: string, pwd = account.pwd) => request(app).post("/auth/login").send({ user, pwd });
+  for (const user of ["sam", "sam@example.com", " Sam@Example.com "]) {
+    const res = await signIn(user);
+    expect(res.status).toBe(200);
+    expect((jwt.decode(res.body.accessToken) as { UserInfo: { username: string } }).UserInfo.username).toBe("sam");
+  }
+  const wrong = await signIn("sam@example.com", "wrong"), unknown = await signIn("nobody@example.com");
+  expect([wrong.status, unknown.status]).toEqual([401, 401]);
+  expect(wrong.body.message).toBe(unknown.body.message);
 });
 
 test("the refresh cookie is HTTP-only for 7 days, and only a hash is stored", async () => {

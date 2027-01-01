@@ -2,7 +2,15 @@
 
 Newest first.
 
-## Phase 4: Reports and invoices (in progress)
+## After phase 4: Sign-in and cart (2027-01-01)
+
+- People can sign in with their email or their username.
+- Products in the shop show how many are in the cart, with buttons to add or remove one. The product page shows it too.
+- The number changes as soon as it's pressed, and quick presses are saved in order, so none are lost on a slow connection.
+
+Tested: 115 API tests, 12 checks in Chrome with a slowed connection, and the full run from guest cart to a test payment and refund.
+
+## Phase 4: Reports and invoices (2027-01-01)
 
 **After an order is paid**
 - The order and its follow-up jobs are saved in one MongoDB transaction. A worker then copies the order to PostgreSQL, makes its invoice and emails a confirmation, so checkout never waits for any of them.
@@ -22,7 +30,7 @@ Newest first.
 - The seed script uploads every photo before it changes the database.
 - `/health` shows how many proxies a request came through, and the default on Render now matches it, so request limits count each visitor separately.
 
-Tested: 114 API tests, including a real PostgreSQL server and a stand-in for S3, plus a run in Chrome on the built app. The real S3 bucket accepts files, opens them only through a signed link and refuses everything else. Still to check: an invoice and a confirmation email from an order on the live shop.
+Tested: 114 API tests, including a real PostgreSQL server and a stand-in for S3, plus a run in Chrome on the built app. The real S3 bucket accepts files, opens them only through a signed link and refuses everything else. Orders on the live shop have produced their invoice, confirmation email and report entry.
 
 ## Phase 3: Frontend rebuild (2026-12-31)
 

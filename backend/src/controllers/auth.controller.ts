@@ -30,15 +30,16 @@ export const register = route(
   },
 );
 
-// Compared against when the username doesn't exist, so both cases take the same time
+// Compared against when the account doesn't exist, so both cases take the same time
 const decoy = bcrypt.hashSync("no such user", 10);
 
 export const login = route(
   { body: z.object({ user: z.string().trim().min(1), pwd: z.string().min(1) }) },
   async ({ body, req, res }) => {
-    const user = await User.findOne({ username: body.user });
+    // Usernames can't contain @, so an email never matches someone else's username
+    const user = await User.findOne(body.user.includes("@") ? { email: body.user.toLowerCase() } : { username: body.user });
     const matches = await bcrypt.compare(body.pwd, user?.password ?? decoy);
-    if (!user || !matches || user.active === false) throw new AppError(401, "Invalid username or password");
+    if (!user || !matches || user.active === false) throw new AppError(401, "Incorrect username, email or password");
     return { accessToken: await startSession(req, res, user) };
   },
 );

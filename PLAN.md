@@ -2,12 +2,12 @@
 
 <!-- progress:start -->
 ```text
-Overall                         ███████████████░░░░░  78%   37 of 47 tasks
+Overall                         ████████████████░░░░  82%   39 of 47 tasks
 
 Phase 1  Stability and payments ████████████████████ 100%   Done
 Phase 2  Backend in TypeScript  ████████████████████ 100%   Done
 Phase 3  Frontend rebuild       ████████████████████ 100%   Done
-Phase 4  Reports and invoices   ████████████░░░░░░░░  60%   In progress
+Phase 4  Reports and invoices   ████████████████████ 100%   Done
 Phase 5  Docker, CI and release ░░░░░░░░░░░░░░░░░░░░   0%   Not started
 ```
 <!-- progress:end -->
@@ -62,8 +62,8 @@ Tasks are ticked once their tests or checks pass. Details are in [CHANGES.md](CH
 - [x] Outbox records saved in the same transaction as the order
 - [x] Worker copies orders to PostgreSQL and is safe to repeat
 - [x] SQL reports: monthly growth, repeat customers, coupon results
-- [ ] Invoice PDFs in private S3 storage with expiring links
-- [ ] Order confirmation email
+- [x] Invoice PDFs in private S3 storage with expiring links
+- [x] Order confirmation email
 
 ## Phase 5: Docker, CI and release
 

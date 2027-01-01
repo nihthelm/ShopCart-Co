@@ -7,7 +7,7 @@ import { errorMessage } from "../../lib/api";
 import { money, plural } from "../../lib/format";
 
 const CartPage = () => {
-  const { items, count, loading, busy, setQty } = useCart();
+  const { items, count, loading, change, remove } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
   const quote = useQuote(items);
@@ -32,8 +32,8 @@ const CartPage = () => {
                   <p className="font-medium tabular-nums">{money(product.price * qty)}</p>
                 </div>
                 <div className="flex items-center justify-between">
-                  <Quantity label={product.name} value={qty} max={product.stock} disabled={busy} onChange={(next) => setQty(product, next)} />
-                  <button onClick={() => setQty(product, 0)} disabled={busy} className="p-2 text-sm text-muted underline hover:text-ink">Remove<span className="sr-only"> {product.name}</span></button>
+                  <Quantity label={product.name} value={qty} max={product.stock} onChange={(next) => change(product, next - qty)} />
+                  <button onClick={() => remove(product)} className="p-2 text-sm text-muted underline hover:text-ink">Remove<span className="sr-only"> {product.name}</span></button>
                 </div>
               </div>
             </li>
@@ -42,7 +42,7 @@ const CartPage = () => {
         <aside className="self-start rounded-lg bg-paper p-6">
           <h2 className="mb-5 text-lg">Summary</h2>
           {quote.isError ? <FormError>{errorMessage(quote.error)}</FormError> : quote.data ? <OrderSummary breakdown={quote.data.breakdown} /> : <Skeleton className="h-32" />}
-          <Button size="lg" className="mt-6 w-full" disabled={quote.isError || !quote.data} onClick={() => navigate("/checkout")}>{user ? "Check out" : "Sign in to check out"}</Button>
+          <Button size="lg" className="mt-6 w-full" disabled={quote.isError || !quote.data || quote.isPlaceholderData} onClick={() => navigate("/checkout")}>{user ? "Check out" : "Sign in to check out"}</Button>
           {!user && <p className="mt-3 text-center text-sm text-muted">Your cart comes with you.</p>}
         </aside>
       </div>
