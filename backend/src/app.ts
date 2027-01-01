@@ -26,8 +26,13 @@ app.use(express.json({ limit: "100kb", verify: (req: express.Request, _res, buff
 app.use(cookieParser());
 
 const api = Router();
-// The number of proxies is what TRUST_PROXY should be set to
-api.get("/health", (req, res) => { res.json({ status: "ok", ts: new Date().toISOString(), proxies: req.get("x-forwarded-for")?.split(",").length ?? 0 }); });
+// Request limits are right when `visitor` is your own address. If it isn't, set TRUST_PROXY to `proxies`.
+api.get("/health", (req, res) => {
+  res.json({
+    status: "ok", ts: new Date().toISOString(), version: process.env.RENDER_GIT_COMMIT?.slice(0, 7),
+    proxies: req.get("x-forwarded-for")?.split(",").length ?? 0, visitor: req.ip,
+  });
+});
 api.get("/health/ready", async (_req, res) => {
   const database = await mongoose.connection.db?.command({ ping: 1 }, { timeoutMS: 2000 }).then(() => "up", () => "down") ?? "down";
   res.status(database === "up" ? 200 : 503).json({ status: database === "up" ? "ready" : "not ready", database });
