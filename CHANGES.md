@@ -9,8 +9,10 @@ Newest first.
 - Browser tests cover browsing, a guest cart through to checkout, sign-in by email and the demo admin, on desktop and phone sizes.
 - `render.yaml` describes the real services, and there are sample settings files for both parts.
 - `/health` also shows the running version and the visitor's address as the API sees it.
+- Requests that the site forwards to the API are matched to the right visitor, so request limits work the same on both addresses.
+- Unexpected errors in the API or the site can be sent to Sentry. Reports hold the error, the route and the request ID, but no addresses, cookies, passwords or reset tokens. It stays off until a DSN is set.
 
-Tested: all three checks pass on GitHub, including 8 browser tests.
+Tested: all three checks pass on GitHub, including 8 browser tests. 118 API tests, two of them against a stand-in for Sentry, and a planted error in Chrome.
 
 ## After phase 4: Sign-in and cart (2027-01-01)
 

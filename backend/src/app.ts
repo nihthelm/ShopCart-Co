@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import { corsOptions } from "./config/corsOptions.js";
 import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { fromSite } from "./middleware/fromSite.js";
 import { requestLogger } from "./middleware/logger.js";
 import { adminRoutes } from "./routes/admin.routes.js";
 import { authRoutes } from "./routes/auth.routes.js";
@@ -19,6 +20,7 @@ import { AppError } from "./utils/apiError.js";
 export const app = express();
 app.set("trust proxy", env.TRUST_PROXY);
 
+app.use(fromSite);
 app.use(requestLogger);
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(cors(corsOptions));

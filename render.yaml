@@ -31,6 +31,8 @@ services:
       - { key: S3_BUCKET, sync: false }
       - { key: AWS_ACCESS_KEY_ID, sync: false }
       - { key: AWS_SECRET_ACCESS_KEY, sync: false }
+      - { key: SITE_KEY, sync: false }
+      - { key: SENTRY_DSN, sync: false }
 
   - type: web
     name: shopcart-co
@@ -41,8 +43,10 @@ services:
     autoDeployTrigger: checksPass
     routes:
       # First match wins. Serving the API from the site's address makes the login cookie first-party.
-      - { type: rewrite, source: "/api/*", destination: "https://shopcart-co-1.onrender.com/api/*" }
+      # The real rule has the API's SITE_KEY in place of <SITE_KEY>.
+      - { type: rewrite, source: "/api/*", destination: "https://shopcart-co-1.onrender.com/<SITE_KEY>/api/*" }
       - { type: rewrite, source: "/*", destination: /index.html }
     envVars:
       - { key: VITE_API_BASE_URL, value: /api }
       - { key: VITE_STRIPE_PUBLISHABLE_KEY, sync: false }
+      - { key: VITE_SENTRY_DSN, sync: false }

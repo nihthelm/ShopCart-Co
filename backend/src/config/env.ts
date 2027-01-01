@@ -13,7 +13,11 @@ const schema = z.object({
   FRONTEND_URL: z.preprocess((v) => v || undefined, z.url().default("http://localhost:5173").transform((url) => url.replace(/\/+$/, ""))),
   /** How many proxies sit in front of the API: 3 on Render, as `/health` reports. Client IPs for rate limits depend on it. */
   TRUST_PROXY: z.preprocess((v) => v || undefined, z.coerce.number().int().min(0).default(process.env.RENDER ? 3 : 1)),
+  /** A long random value that Render's static site puts in front of /api when it forwards requests. */
+  SITE_KEY: z.preprocess((v) => v || undefined, z.string().regex(/^[\w-]{24,}$/, "Use at least 24 letters, numbers, dashes or underscores").optional()),
   LOG_LEVEL: optional,
+  /** Sends unexpected errors to Sentry. */
+  SENTRY_DSN: z.preprocess((v) => v || undefined, z.url().optional()),
 
   STRIPE_SECRET_KEY: optional,
   STRIPE_WEBHOOK_SECRET: optional,
