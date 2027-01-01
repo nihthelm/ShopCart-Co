@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { readFileSync } from "node:fs";
+import { setTimeout } from "node:timers/promises";
 import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 import { cloudinary } from "../src/config/cloudinary.js";
@@ -34,10 +35,20 @@ if (!["localhost", "127.0.0.1"].includes(host) && !flags.has("--remote")) {
 const { products } = JSON.parse(readFileSync(new URL("./catalogue.json", import.meta.url), "utf8")) as { products: Item[] };
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
+/** Waits and tries again when the photo site asks us to slow down. */
+const download = async (name: string, url: string, triesLeft = 8): Promise<Response> => {
+  const response = await fetch(url, { headers: { "User-Agent": "shopcart-seed/1.0" } });
+  if (response.ok) return response;
+  if (response.status !== 429 || !triesLeft) throw new Error(`Photo for ${name} replied ${response.status}`);
+  await setTimeout((Number(response.headers.get("retry-after")) || 5) * 1000);
+  return download(name, url, triesLeft - 1);
+};
+
 const photo = async ({ name, image }: Item) => {
   if (!flags.has("--upload")) return image;
-  const response = await fetch(image, { headers: { "User-Agent": "shopcart-seed/1.0" } });
-  if (!response.ok) throw new Error(`Photo for ${name} replied ${response.status}`);
+  const uploadedBefore = stored.get(name);
+  if (uploadedBefore?.includes("res.cloudinary.com")) return uploadedBefore;
+  const response = await download(name, image);
   const data = Buffer.from(await response.arrayBuffer()).toString("base64");
   const uploaded = await cloudinary.uploader.upload(`data:image/jpeg;base64,${data}`, {
     folder: "shopcart-catalogue", public_id: slug(name), overwrite: false,
@@ -45,11 +56,12 @@ const photo = async ({ name, image }: Item) => {
   return uploaded.secure_url;
 };
 
-// Every photo is ready before the database is touched, so a failed upload changes nothing in the shop
+await mongoose.connect(env.MONGODB_URI);
+const stored = new Map((await Product.find({ createdBy: "seed" }).select("name images").lean()).map((p) => [p.name, p.images[0]]));
+
+// Every photo is ready before the database is changed, so a failed upload changes nothing in the shop
 const photos: string[] = [];
 for (let i = 0; i < products.length; i += 4) photos.push(...(await Promise.all(products.slice(i, i + 4).map(photo))));
-
-await mongoose.connect(env.MONGODB_URI);
 
 const now = Date.now();
 for (const [i, item] of products.entries()) {
