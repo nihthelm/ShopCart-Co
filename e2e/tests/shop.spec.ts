@@ -37,14 +37,14 @@ test("from a guest cart to checkout, and back by email", async ({ page }, info) 
   await page.getByRole("button", { name: "Sign in to check out" }).click();
   await page.getByRole("link", { name: "Create an account" }).click();
   const user = `${info.project.name}-${Date.now()}`;
-  await page.getByLabel("Username").fill(user);
+  await page.getByLabel("Username", { exact: true }).fill(user);
   await page.getByLabel("Email").fill(`${user}@example.com`);
   await page.getByLabel("Password", { exact: true }).fill("password1");
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page.getByRole("heading", { name: "Checkout" })).toBeVisible();
   await expect(page.getByLabel("Cart, 2 items")).toBeVisible();
-  await page.getByLabel(/code/i).fill("WELCOME10");
+  await page.getByLabel("Coupon code").fill("WELCOME10");
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText(/discount/i).first()).toBeVisible();
   expect(await fitsScreen(page)).toBe(true);
