@@ -2,7 +2,7 @@
 
 Newest first.
 
-## Phase 5: Docker, CI and release (in progress)
+## Phase 5: Docker, CI and release (2027-01-01)
 
 - `docker compose up --build` starts the whole shop at http://localhost:8080 with MongoDB, PostgreSQL, a stand-in for S3 and the demo catalogue. The API and site run as ordinary users, and the site serves the API from its own address.
 - GitHub Actions runs type checks, lint, the API tests and both builds on every pull request, then browser tests against the Docker setup.
@@ -19,13 +19,16 @@ Newest first.
 
 Tested: all three checks pass on GitHub, including 8 browser tests. 118 API tests, two of them against a stand-in for Sentry. On the live site, test errors reach Sentry, and signing in, staying signed in and signing out work in Chrome with third-party cookies blocked.
 
-Lighthouse on the shop page, before the rebuild and now (phone settings, same catalogue, median of 3 runs):
+Lighthouse on the shop page, before the rebuild and now (phone settings, both versions on one computer with the same catalogue, median of 3 runs):
 
 | | Before | Now |
 |---|---|---|
-| Performance | 88 | 94 |
+| Performance | 80 | 93 |
 | Accessibility | 90 | 100 |
-| Downloaded | 2,324 KB | 439 KB |
+| Largest photo shown after | 5.2 s | 3.0 s |
+| Downloaded | 2,708 KB | 442 KB |
+
+The live shop page scores 89 for performance and 100 for accessibility.
 
 ## After phase 4: Sign-in and cart (2027-01-01)
 
